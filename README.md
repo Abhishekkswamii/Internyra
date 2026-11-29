@@ -49,6 +49,6 @@ Emulator-based commands need Java and download the emulators on first use.
 - `/privacy`, `/terms`
 - API: `/api/inspections` (create/list), `/api/inspections/[id]` (read/delete), `/api/inspections/[id]/run`, `/api/inspections/claim`, `/api/user/account` (delete), `/api/admin/data`, `/api/status`
 
-## Secrets
+ ## Secrets
 
 Never commit `.env*`, service-account files or tokens. Server secrets are not `NEXT_PUBLIC_`. On App Hosting they live in Secret Manager.
