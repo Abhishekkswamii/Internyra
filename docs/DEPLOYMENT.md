@@ -10,12 +10,12 @@ No Vercel configuration exists or is used.
 3. **Rotate exposed credentials.** The OpenAI key and Upstash REST token that were pasted into earlier chats are compromised. Revoke the OpenAI key and rotate the Upstash token, then create *new* ones. Never paste them into chat or commit them.
 4. **Create secrets** (values are typed at the prompt, never on the command line):
    ```bash
-   firebase apphosting:secrets:set openai-api-key
-   firebase apphosting:secrets:set upstash-redis-rest-url
-   firebase apphosting:secrets:set upstash-redis-rest-token
-   firebase apphosting:secrets:set gemini-api-key        # when you have it
+   firebase apphosting:secrets:set internyra-openai-api-key
+   firebase apphosting:secrets:set internyra-upstash-rest-url
+   firebase apphosting:secrets:set internyra-upstash-rest-token
+   firebase apphosting:secrets:set internyra-gemini-api-key
    ```
-   Then uncomment the matching blocks in `apphosting.yaml` and grant the backend access when prompted.
+   Reference them in `apphosting.yaml` with `availability: [RUNTIME]` and grant the backend access (`firebase apphosting:secrets:grantaccess ... --backend internyra`).
 5. **Smoke-test before enabling AI** with your new keys: `npm run smoke:ai` and `npm run smoke:redis`. Only then set `AI_INSPECTIONS_ENABLED` to `"true"` in `apphosting.yaml`. If Gemini is not configured, OpenAI runs as the explicitly recorded temporary provider.
 6. **Admin account.** Sign up in the app as `abhishekswami0467@gmail.com` through `/signup` (or Continue with Google) and **verify the email** (the script refuses an unverified address, so nobody can pre-register it). Then run, with `gcloud auth application-default login` done as the project owner:
    ```bash

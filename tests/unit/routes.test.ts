@@ -13,6 +13,7 @@ let run: { POST: Handler };
 let claim: { POST: Handler };
 let account: { DELETE: Handler };
 let admin: { GET: Handler };
+let adminSmoke: { POST: Handler };
 let authAdmin: ReturnType<typeof installFakeAuth>;
 let store: MemoryStore;
 
@@ -28,6 +29,7 @@ beforeAll(async () => {
   claim = (await import("@/app/api/inspections/claim/route")) as never;
   account = (await import("@/app/api/user/account/route")) as never;
   admin = (await import("@/app/api/admin/data/route")) as never;
+  adminSmoke = (await import("@/app/api/admin/smoke/route")) as never;
 });
 
 beforeEach(() => {
@@ -280,6 +282,20 @@ describe("admin access", () => {
 
   it("rejects unknown views", async () => {
     expect((await admin.GET(jsonReq("/api/admin/data?view=secrets", "GET", bearer("admin-uid", "admin")))).status).toBe(422);
+  });
+
+  it("blocks non-admins from admin smoke diagnostics and reports booleans only for admins", async () => {
+    process.env.ADMIN_UID = "admin-uid";
+    for (const auth of [null, bearer("student"), bearer("anon", "anon"), bearer("admin-uid", "user")]) {
+      expect((await adminSmoke.POST(jsonReq("/api/admin/smoke", "POST", auth))).status).toBe(403);
+    }
+    const res = await adminSmoke.POST(jsonReq("/api/admin/smoke", "POST", bearer("admin-uid", "admin")));
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { envPresence: Record<string, boolean>; gemini: { configured: boolean }; openai: { configured: boolean }; redis: { configured: boolean } };
+    expect(body.envPresence.geminiApiKey).toBe(false);
+    expect(body.gemini.configured).toBe(false);
+    expect(body.openai.configured).toBe(false);
+    expect(body.redis.configured).toBe(false);
   });
 });
 

@@ -69,6 +69,15 @@ interface UsageRow {
   timestamp: string;
 }
 
+interface SmokeResult {
+  ok: boolean;
+  checkedAt: string;
+  envPresence: Record<string, boolean>;
+  gemini: { configured: boolean; ok: boolean; model: string; validJson: boolean; errorKind?: string; httpStatus?: number; durationMs: number };
+  openai: { configured: boolean; ok: boolean; model: string; validJson: boolean; errorKind?: string; httpStatus?: number; durationMs: number };
+  redis: { configured: boolean; ok: boolean; ping: boolean; setGetTtl: boolean; lockAcquire: boolean; lockConflict: boolean; lockRelease: boolean; cleanup: boolean };
+}
+
 interface Page<T> {
   items: T[];
   nextCursor: string | null;
@@ -132,6 +141,21 @@ export default function AdminPage() {
   const [state, setState] = useState<"idle" | "loading" | "ready" | "error">("idle");
   const [error, setError] = useState("");
   const [searchFilter, setSearchFilter] = useState("");
+  const [smoke, setSmoke] = useState<SmokeResult | null>(null);
+  const [smokeBusy, setSmokeBusy] = useState(false);
+  const [smokeError, setSmokeError] = useState("");
+
+  const runLiveDiagnostics = useCallback(async () => {
+    setSmokeBusy(true);
+    setSmokeError("");
+    const r = await api<SmokeResult>("/api/admin/smoke", { method: "POST", forceToken: true });
+    setSmokeBusy(false);
+    if (!r.ok) {
+      setSmokeError(r.message);
+      return;
+    }
+    setSmoke(r.data);
+  }, [api]);
 
   const fetchView = useCallback(
     (v: View, cursor?: string | null) => {
@@ -606,6 +630,57 @@ export default function AdminPage() {
       {/* VIEW 5: SYSTEM HEALTH */}
       {view === "health" && overview && (
         <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border-light)] bg-[var(--surface-0)] p-4">
+            <div className="space-y-0.5">
+              <p className="text-xs font-mono font-bold uppercase tracking-wider text-[var(--ink-primary)]">
+                Live Runtime Provider &amp; Cache Diagnostics
+              </p>
+              <p className="text-xs text-[var(--ink-secondary)]">
+                Verifies Secret Manager access, Gemini/OpenAI authentication, and Upstash Redis locks directly inside Cloud Run.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={runLiveDiagnostics}
+              disabled={smokeBusy}
+              className="rounded-xl bg-[var(--ink-primary)] px-4 py-2 text-xs font-semibold text-white hover:bg-[var(--brand-primary)] disabled:opacity-50 transition-colors"
+            >
+              {smokeBusy ? "Running diagnostics…" : "Run live diagnostics"}
+            </button>
+          </div>
+
+          {smokeError && (
+            <div role="alert" className="rounded-2xl border border-[var(--status-risk-border)] bg-[var(--status-risk-bg)] p-3 text-xs text-[var(--status-risk-text)]">
+              {smokeError}
+            </div>
+          )}
+
+          {smoke && (
+            <div className="grid sm:grid-cols-3 gap-3" data-testid="admin-smoke-results">
+              <AdminHealthIndicator
+                name={`Gemini (${smoke.gemini.model})`}
+                status={smoke.gemini.ok ? "healthy" : smoke.gemini.configured ? "down" : "disabled"}
+                statusLabel={smoke.gemini.ok ? `PASS · ${smoke.gemini.durationMs}ms` : smoke.gemini.errorKind ?? "FAILED"}
+                detail={smoke.gemini.validJson ? "Authenticated · valid JSON" : "Auth or response check failed"}
+                lastChecked={formatDateTime(smoke.checkedAt)}
+              />
+              <AdminHealthIndicator
+                name={`OpenAI (${smoke.openai.model})`}
+                status={smoke.openai.ok ? "healthy" : smoke.openai.configured ? "down" : "disabled"}
+                statusLabel={smoke.openai.ok ? `PASS · ${smoke.openai.durationMs}ms` : smoke.openai.errorKind ?? "FAILED"}
+                detail={smoke.openai.validJson ? "Authenticated · valid JSON" : "Auth or response check failed"}
+                lastChecked={formatDateTime(smoke.checkedAt)}
+              />
+              <AdminHealthIndicator
+                name="Upstash Redis Locks & TTL"
+                status={smoke.redis.ok ? "healthy" : smoke.redis.configured ? "down" : "disabled"}
+                statusLabel={smoke.redis.ok ? "PASS" : "FAILED"}
+                detail={`PING:${smoke.redis.ping ? "ok" : "no"} · TTL:${smoke.redis.setGetTtl ? "ok" : "no"} · NX:${smoke.redis.lockAcquire && smoke.redis.lockConflict && smoke.redis.lockRelease ? "ok" : "no"}`}
+                lastChecked={formatDateTime(smoke.checkedAt)}
+              />
+            </div>
+          )}
+
           <div className="grid gap-3">
             <AdminHealthIndicator
               name="Google Cloud Firestore"

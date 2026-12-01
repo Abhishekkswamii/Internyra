@@ -47,19 +47,19 @@ env:
     value: "false"
     availability: [RUNTIME]
 
-  # Secrets (create each with: firebase apphosting:secrets:set <name>), then uncomment the matching block:
-  # - variable: OPENAI_API_KEY
-  #   secret: openai-api-key
-  #   availability: [RUNTIME]
-  # - variable: GEMINI_API_KEY
-  #   secret: gemini-api-key
-  #   availability: [RUNTIME]
-  # - variable: UPSTASH_REDIS_REST_URL
-  #   secret: upstash-redis-rest-url
-  #   availability: [RUNTIME]
-  # - variable: UPSTASH_REDIS_REST_TOKEN
-  #   secret: upstash-redis-rest-token
-  #   availability: [RUNTIME]
+  # Secrets in Google Secret Manager (RUNTIME only; never exposed to browser or build).
+  - variable: GEMINI_API_KEY
+    secret: internyra-gemini-api-key
+    availability: [RUNTIME]
+  - variable: OPENAI_API_KEY
+    secret: internyra-openai-api-key
+    availability: [RUNTIME]
+  - variable: UPSTASH_REDIS_REST_URL
+    secret: internyra-upstash-rest-url
+    availability: [RUNTIME]
+  - variable: UPSTASH_REDIS_REST_TOKEN
+    secret: internyra-upstash-rest-token
+    availability: [RUNTIME]
 
   # The admin account's UID (not a secret), printed by `npm run admin:claim`.
   - variable: ADMIN_UID
