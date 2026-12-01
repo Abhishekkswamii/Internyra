@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   ShieldAlert,
@@ -12,6 +12,8 @@ import {
   CheckCircle2,
   AlertTriangle,
   Sparkles,
+  Activity,
+  Database,
 } from "lucide-react";
 import { useAuth } from "@/lib/firebase/auth-context";
 import { useApi, type Inspection } from "@/lib/inspections-client";
@@ -24,6 +26,8 @@ import { MobileDataCard } from "@/components/ui/MobileDataCard";
 import { MetricTilesSkeleton } from "@/components/ui/LoadingSkeleton";
 
 type View = "overview" | "users" | "inspections" | "ai" | "health" | "usage";
+type InspStatusFilter = "all" | "completed" | "failed" | "active";
+type InspTypeFilter = "all" | "link" | "message";
 
 interface Overview {
   counts: {
@@ -80,9 +84,34 @@ interface SmokeResult {
   ok: boolean;
   checkedAt: string;
   envPresence: Record<string, boolean>;
-  gemini: { configured: boolean; ok: boolean; model: string; validJson: boolean; errorKind?: string; httpStatus?: number; durationMs: number };
-  openai: { configured: boolean; ok: boolean; model: string; validJson: boolean; errorKind?: string; httpStatus?: number; durationMs: number };
-  redis: { configured: boolean; ok: boolean; ping: boolean; setGetTtl: boolean; lockAcquire: boolean; lockConflict: boolean; lockRelease: boolean; cleanup: boolean };
+  gemini: {
+    configured: boolean;
+    ok: boolean;
+    model: string;
+    validJson: boolean;
+    errorKind?: string;
+    httpStatus?: number;
+    durationMs: number;
+  };
+  openai: {
+    configured: boolean;
+    ok: boolean;
+    model: string;
+    validJson: boolean;
+    errorKind?: string;
+    httpStatus?: number;
+    durationMs: number;
+  };
+  redis: {
+    configured: boolean;
+    ok: boolean;
+    ping: boolean;
+    setGetTtl: boolean;
+    lockAcquire: boolean;
+    lockConflict: boolean;
+    lockRelease: boolean;
+    cleanup: boolean;
+  };
 }
 
 interface Page<T> {
@@ -107,23 +136,23 @@ function Table({
     );
   }
   return (
-    <div className="overflow-x-auto rounded-2xl border border-[var(--border-light)] bg-[var(--surface-0)] shadow-xs">
+    <div className="overflow-x-auto rounded-2xl border border-[var(--border-light)] bg-[var(--surface-0)]">
       <table className="w-full min-w-[580px] text-left text-xs border-collapse">
         <thead className="border-b border-[var(--border-light)] bg-[var(--surface-1)]">
           <tr>
             {head.map((h) => (
               <th
                 key={h}
-                className="px-4 py-3 font-mono font-semibold uppercase tracking-wider text-[11px] text-[var(--ink-muted)]"
+                className="px-4 py-3 font-semibold text-xs text-[var(--ink-secondary)]"
               >
                 {h}
               </th>
             ))}
           </tr>
         </thead>
-        <tbody className="divide-y divide-[var(--border-subtle)] font-mono">
+        <tbody className="divide-y divide-[var(--border-subtle)]">
           {rows.map((r, i) => (
-            <tr key={i} className="hover:bg-[var(--surface-1)]/60 transition-colors">
+            <tr key={i} className="hover:bg-[var(--surface-1)]/70 transition-colors">
               {r.map((c, j) => (
                 <td key={j} className="px-4 py-3 text-[var(--ink-primary)] align-middle text-xs">
                   {c}
@@ -148,6 +177,8 @@ export default function AdminPage() {
   const [state, setState] = useState<"idle" | "loading" | "ready" | "error">("idle");
   const [error, setError] = useState("");
   const [searchFilter, setSearchFilter] = useState("");
+  const [inspStatusFilter, setInspStatusFilter] = useState<InspStatusFilter>("all");
+  const [inspTypeFilter, setInspTypeFilter] = useState<InspTypeFilter>("all");
   const [smoke, setSmoke] = useState<SmokeResult | null>(null);
   const [smokeBusy, setSmokeBusy] = useState(false);
   const [smokeError, setSmokeError] = useState("");
@@ -166,7 +197,6 @@ export default function AdminPage() {
 
   const fetchView = useCallback(
     (v: View, cursor?: string | null) => {
-      // Map view to backend endpoint param
       const backendParam = v === "ai" || v === "health" ? "overview" : v;
       return api<unknown>(
         `/api/admin/data?view=${backendParam}&limit=20${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`,
@@ -207,6 +237,27 @@ export default function AdminPage() {
     };
   }, [isAdmin, view, fetchView, apply]);
 
+  const filteredUsers = useMemo(() => {
+    if (!searchFilter) return users.items;
+    const q = searchFilter.toLowerCase();
+    return users.items.filter((u) => `${u.email ?? ""} ${u.uid}`.toLowerCase().includes(q));
+  }, [users.items, searchFilter]);
+
+  const filteredInspections = useMemo(() => {
+    return insp.items.filter((i) => {
+      if (inspStatusFilter === "completed" && i.status !== "completed") return false;
+      if (inspStatusFilter === "failed" && i.status !== "failed") return false;
+      if (inspStatusFilter === "active" && i.status !== "queued" && i.status !== "running") return false;
+      if (inspTypeFilter !== "all" && i.inputType !== inspTypeFilter) return false;
+      if (searchFilter) {
+        const q = searchFilter.toLowerCase();
+        const hay = `${i.id} ${i.ownerUid} ${i.submission.url ?? ""} ${i.submission.claimedCompany ?? ""} ${i.research?.company.name ?? ""}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [insp.items, inspStatusFilter, inspTypeFilter, searchFilter]);
+
   if (loading) {
     return (
       <div className="space-y-6 animate-pulse">
@@ -223,14 +274,14 @@ export default function AdminPage() {
           <ShieldAlert className="w-6 h-6" aria-hidden="true" />
         </div>
         <div className="space-y-1">
-          <h1 className="text-xl font-bold text-[var(--ink-primary)]">Administrator access required</h1>
+          <h1 className="text-xl font-semibold text-[var(--ink-primary)]">Administrator access required</h1>
           <p className="text-xs sm:text-sm text-[var(--ink-secondary)] leading-relaxed">
             This area requires verified custom-claim administrator privileges.
           </p>
         </div>
         <Link
           href="/app"
-          className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--ink-primary)] px-4 py-2 text-xs font-semibold text-white hover:bg-[var(--brand-primary)] transition-colors"
+          className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--brand-primary)] px-4 py-2 text-xs font-semibold text-white hover:bg-[var(--brand-secondary)] transition-colors"
         >
           <span>Return to workspace</span>
         </Link>
@@ -262,37 +313,25 @@ export default function AdminPage() {
       </button>
     );
 
-  // Search filtered items
-  const filteredUsers = searchFilter
-    ? users.items.filter((u) => (u.email ?? "").toLowerCase().includes(searchFilter.toLowerCase()))
-    : users.items;
-
-  const filteredInspections = searchFilter
-    ? insp.items.filter((i) =>
-        `${i.id} ${i.submission.url ?? ""} ${i.submission.claimedCompany ?? ""}`
-          .toLowerCase()
-          .includes(searchFilter.toLowerCase())
-      )
-    : insp.items;
-
   const totalCompleted = overview?.counts.byStatus.completed ?? null;
   const totalFailed = overview?.counts.byStatus.failed ?? null;
-  const fmtMetric = (v: number | null | undefined): string | number => (typeof v === "number" ? v : "Unavailable");
+  const fmtMetric = (v: number | null | undefined): string | number =>
+    typeof v === "number" ? v : "Unavailable";
 
   return (
-    <div className="space-y-8 animate-fade-in pb-12">
+    <div className="space-y-7 animate-fade-in pb-12">
       {/* Console Header */}
       <AppPageHeader
-        title="Operations overview"
-        eyebrow="Staff Intelligence Console"
-        description="Monitor student activity, internship inspections and research infrastructure. Pasted message text is cryptographically purged and not stored here."
+        title="Operations console"
+        eyebrow="Administration & telemetry"
+        description="Monitor student accounts, inspect completed and failed reports, and verify live AI and Redis health. Raw message contents are purged."
       />
 
       {/* Primary Navigation Tabs */}
       <div
         role="tablist"
         aria-label="Admin views"
-        className="flex gap-2 overflow-x-auto border-b border-[var(--border-light)] pb-px -mx-2 px-2 scrollbar-none"
+        className="flex gap-1.5 overflow-x-auto border-b border-[var(--border-subtle)] pb-2 scrollbar-none"
       >
         {tabs.map(([v, name]) => {
           const isActive = view === v;
@@ -306,10 +345,10 @@ export default function AdminPage() {
                 setView(v);
                 setSearchFilter("");
               }}
-              className={`shrink-0 border-b-2 px-4 py-2.5 text-xs font-mono font-bold uppercase tracking-wider transition-all -mb-px ${
+              className={`shrink-0 rounded-xl px-3.5 py-2 text-xs sm:text-sm font-medium transition-colors ${
                 isActive
-                  ? "border-[var(--brand-primary)] text-[var(--brand-primary)]"
-                  : "border-transparent text-[var(--ink-muted)] hover:text-[var(--ink-primary)]"
+                  ? "bg-[var(--surface-accent)] text-[var(--brand-secondary)] font-semibold"
+                  : "text-[var(--ink-secondary)] hover:bg-[var(--surface-2)] hover:text-[var(--ink-primary)]"
               }`}
             >
               {name}
@@ -329,91 +368,114 @@ export default function AdminPage() {
 
       {/* VIEW 1: OVERVIEW */}
       {view === "overview" && overview && (
-        <div className="space-y-8" data-testid="admin-overview">
+        <div className="space-y-7" data-testid="admin-overview">
           {overview.partial && (
-            <div role="status" className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900 space-y-1">
+            <div
+              role="status"
+              className="rounded-2xl border border-[var(--status-review-border)] bg-[var(--status-review-bg)] p-4 text-xs sm:text-sm text-[var(--status-review-text)] space-y-1"
+            >
               <p className="font-semibold">Some overview counters are currently unavailable.</p>
-              <p className="font-mono text-[11px]">
+              <p className="font-mono text-xs">
                 Unavailable metrics: {(overview.unavailable ?? []).join(", ") || "partial query failure"}
                 {overview.requestId ? ` · Request: ${overview.requestId}` : ""}
               </p>
             </div>
           )}
 
-          {/* Real Metrics Grid */}
+          {/* Primary KPI Strip */}
           <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
             <DashboardMetricCard
               label="Registered students"
               value={fmtMetric(overview.counts.users)}
-              sublabel="Active Firebase accounts"
+              sublabel="Firebase user profiles"
               icon={Users}
               variant="neutral"
             />
             <DashboardMetricCard
               label="Total inspections"
               value={fmtMetric(overview.counts.inspections)}
-              sublabel="Firestore records"
+              sublabel="Stored records"
               icon={FileSearch}
               variant="brand"
             />
             <DashboardMetricCard
               label="Completed reports"
               value={fmtMetric(totalCompleted)}
-              sublabel="Finished inspections"
+              sublabel="Published findings"
               icon={CheckCircle2}
               variant="safe"
             />
             <DashboardMetricCard
-              label="Failed / Cautions"
+              label="Failed inspections"
               value={fmtMetric(totalFailed)}
-              sublabel="Terminated / Uncorroborated"
+              sublabel="Error or unvalidated"
               icon={AlertTriangle}
               variant={typeof totalFailed === "number" && totalFailed > 0 ? "risk" : "neutral"}
             />
           </div>
 
-          {/* Infrastructure Health Summary Grid */}
+          {/* Runtime & Service Matrix */}
           <section className="space-y-3">
-            <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-[var(--ink-primary)]">
-              Infrastructure Status
-            </h3>
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-sm font-semibold text-[var(--ink-primary)]">Runtime services</h2>
+              <button
+                type="button"
+                onClick={() => {
+                  setState("loading");
+                  setView("health");
+                }}
+                className="text-xs font-semibold text-[var(--brand-primary)] hover:underline"
+              >
+                Open live diagnostics →
+              </button>
+            </div>
             <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
               <AdminHealthIndicator
                 name="Cloud Firestore"
-                status="healthy"
-                statusLabel="ONLINE"
-                detail="asia-southeast1 · Document DB"
-                lastChecked="Continuous"
+                status={overview.counts.partial ? "degraded" : "healthy"}
+                statusLabel={overview.counts.partial ? "Partial read" : "Reachable"}
+                detail="asia-southeast1 · Document database"
+                lastChecked="Live query"
               />
               <AdminHealthIndicator
                 name="Upstash Redis Cache"
                 status={overview.redisConfigured ? (overview.redisReachable ? "healthy" : "down") : "disabled"}
-                statusLabel={overview.redisConfigured ? (overview.redisReachable ? "CONNECTED" : "UNREACHABLE") : "NOT CONFIGURED"}
-                detail={overview.redisConfigured ? "24-hour result dedup" : "Running cacheless"}
+                statusLabel={
+                  overview.redisConfigured
+                    ? overview.redisReachable
+                      ? "Connected"
+                      : "Unreachable"
+                    : "Not configured"
+                }
+                detail={overview.redisConfigured ? "Research dedup & distributed locks" : "Running cacheless"}
               />
               <AdminHealthIndicator
                 name="AI Inspection Switch"
-                status={overview.ai.enabled ? "healthy" : "disabled"}
-                statusLabel={overview.ai.enabled ? "ACTIVE" : "PAUSED"}
-                detail={overview.ai.enabled ? "Provider calls enabled" : "Kill switch engaged"}
+                status={overview.ai.enabled ? "configured" : "disabled"}
+                statusLabel={overview.ai.enabled ? "Enabled" : "Paused"}
+                detail={
+                  overview.ai.enabled
+                    ? `${overview.ai.strategy.replace(/_/g, " ")} · run Health check to test live`
+                    : "Kill switch engaged"
+                }
               />
             </div>
           </section>
 
-          {/* Telemetry Tables */}
-          <div className="grid md:grid-cols-2 gap-6">
+          {/* Breakdown Tables */}
+          <div className="grid lg:grid-cols-2 gap-6">
             <div className="space-y-3">
-              <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-[var(--ink-primary)]">
-                Recorded Telemetry Events
+              <h3 className="text-sm font-semibold text-[var(--ink-primary)]">
+                Recorded telemetry events
               </h3>
               <Table
-                head={["Telemetry metric", "Count (recorded events)"]}
+                head={["Metric", "Recorded count"]}
                 empty="No events recorded"
                 rows={[
                   ["Gemini analyses", fmtMetric(overview.usage.providers.gemini)],
                   ["OpenAI analyses", fmtMetric(overview.usage.providers.openai)],
                   ["Fallback executions", fmtMetric(overview.usage.fallbacks)],
-                  ["Rate-limit encounters", fmtMetric(overview.usage.rateLimited)],
+                  ["Rate-limit hits", fmtMetric(overview.usage.rateLimited)],
                   ["Cache hits", fmtMetric(overview.usage.cache.hit)],
                   ["Cache misses", fmtMetric(overview.usage.cache.miss)],
                   ["Cache refreshes", fmtMetric(overview.usage.cache.refresh)],
@@ -423,26 +485,26 @@ export default function AdminPage() {
             </div>
 
             <div className="space-y-3">
-              <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-[var(--ink-primary)]">
-                Provider Configuration
+              <h3 className="text-sm font-semibold text-[var(--ink-primary)]">
+                Inspection lifecycle &amp; provider config
               </h3>
               <Table
-                head={["Service attribute", "Status"]}
+                head={["Attribute", "Current value"]}
                 empty="No configuration data"
                 rows={[
-                  ["AI engine status", overview.ai.enabled ? "Active / enabled" : "Disabled (kill switch off or no key)"],
-                  ["Gemini (Primary)", overview.ai.geminiConfigured ? "Key installed" : "Pending: not configured"],
-                  ["OpenAI (Fallback)", overview.ai.openaiConfigured ? "Key installed" : "Not configured"],
-                  ["Provider mode", overview.ai.strategy.replace(/_/g, " ")],
-                  ["Live web search", overview.ai.webSearchEnabled ? "Enabled" : "Disabled"],
-                  ["Redis caching", overview.redisConfigured ? (overview.redisReachable ? "Online & reachable" : "Configured but unreachable") : "Not configured"],
+                  ["Queued inspections", fmtMetric(overview.counts.byStatus.queued)],
+                  ["Active (running)", fmtMetric(overview.counts.byStatus.running)],
+                  ["AI engine switch", overview.ai.enabled ? "Enabled" : "Paused"],
+                  ["Gemini (Primary)", overview.ai.geminiConfigured ? "Configured (secret installed)" : "Not configured"],
+                  ["OpenAI (Fallback)", overview.ai.openaiConfigured ? "Configured (secret installed)" : "Not configured"],
+                  ["Web search grounding", overview.ai.webSearchEnabled ? "Enabled" : "Disabled"],
                 ]}
               />
             </div>
           </div>
 
-          <p className="text-xs font-mono text-[var(--ink-muted)]">
-            Counts come only from events recorded by the app. Configured means a secret or key exists, not that it has passed a live test.
+          <p className="text-xs text-[var(--ink-muted)]">
+            Counts come only from events recorded by the app. Configured means credentials are present; run Live Diagnostics under System Health to verify live provider responses.
           </p>
         </div>
       )}
@@ -457,23 +519,26 @@ export default function AdminPage() {
                 type="text"
                 value={searchFilter}
                 onChange={(e) => setSearchFilter(e.target.value)}
-                placeholder="Filter students by email…"
-                className="w-full bg-[var(--surface-0)] border border-[var(--border-light)] rounded-xl pl-9 pr-3 py-2 text-xs font-mono text-[var(--ink-primary)] focus:outline-none focus:border-[var(--brand-primary)]"
+                placeholder="Filter students by email or UID…"
+                aria-label="Filter students"
+                className="w-full bg-[var(--surface-0)] border border-[var(--border-light)] rounded-xl pl-9 pr-3 py-2 text-xs sm:text-sm text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none focus:border-[var(--brand-primary)]"
               />
             </div>
-            <span className="text-xs font-mono text-[var(--ink-muted)]">
+            <span className="text-xs text-[var(--ink-muted)] tabular-nums">
               {filteredUsers.length} student account(s)
             </span>
           </div>
 
-          {/* Desktop Table View */}
           <div className="hidden md:block">
             <Table
-              head={["Student email", "Provider", "Registration date", "Last activity"]}
+              head={["Student email", "Provider", "Created", "Last activity"]}
               empty="No student accounts registered yet."
               rows={filteredUsers.map((u) => [
-                u.email ?? "(anonymous visitor identity)",
-                <span key="prov" className="bg-[var(--surface-2)] px-2 py-0.5 rounded text-[11px] font-mono">
+                <div key="em" className="min-w-0">
+                  <p className="font-medium text-[var(--ink-primary)] truncate">{u.email ?? "(anonymous identity)"}</p>
+                  <p className="font-mono text-[11px] text-[var(--ink-muted)] truncate">{u.uid}</p>
+                </div>,
+                <span key="prov" className="bg-[var(--surface-2)] px-2 py-0.5 rounded text-xs font-mono">
                   {u.provider ?? "firebase"}
                 </span>,
                 formatDateTime(u.createdAt),
@@ -482,22 +547,21 @@ export default function AdminPage() {
             />
           </div>
 
-          {/* Mobile Card View */}
           <div className="md:hidden space-y-3">
             {filteredUsers.length === 0 ? (
-              <p className="p-8 text-center text-xs font-mono text-[var(--ink-muted)] border border-dashed rounded-2xl">
+              <p className="p-8 text-center text-xs text-[var(--ink-muted)] border border-dashed border-[var(--border-light)] rounded-2xl">
                 No students found.
               </p>
             ) : (
               filteredUsers.map((u) => (
                 <MobileDataCard
                   key={u.uid}
-                  title={u.email ?? "(anonymous visitor)"}
-                  subtitle={`UID: ${u.uid.slice(0, 16)}…`}
-                  tag={<span className="text-[10px] font-mono px-2 py-0.5 bg-[var(--surface-2)] rounded">{u.provider ?? "email"}</span>}
+                  title={u.email ?? "(anonymous identity)"}
+                  subtitle={`UID: ${u.uid.slice(0, 18)}…`}
+                  tag={<span className="text-xs font-mono px-2 py-0.5 bg-[var(--surface-2)] rounded">{u.provider ?? "email"}</span>}
                   metadata={[
                     { label: "Registered", value: formatDateTime(u.createdAt) },
-                    { label: "Last Seen", value: u.lastSeenAt ? formatDateTime(u.lastSeenAt) : "—" },
+                    { label: "Last activity", value: u.lastSeenAt ? formatDateTime(u.lastSeenAt) : "—" },
                   ]}
                 />
               ))
@@ -511,55 +575,124 @@ export default function AdminPage() {
       {/* VIEW 3: INSPECTIONS */}
       {view === "inspections" && (
         <div className="space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="relative max-w-sm w-full">
-              <Search className="w-4 h-4 text-[var(--ink-muted)] absolute left-3 top-2.5 pointer-events-none" />
-              <input
-                type="text"
-                value={searchFilter}
-                onChange={(e) => setSearchFilter(e.target.value)}
-                placeholder="Filter by target or ID…"
-                className="w-full bg-[var(--surface-0)] border border-[var(--border-light)] rounded-xl pl-9 pr-3 py-2 text-xs font-mono text-[var(--ink-primary)] focus:outline-none focus:border-[var(--brand-primary)]"
-              />
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2 flex-1">
+              <div className="relative max-w-sm w-full">
+                <Search className="w-4 h-4 text-[var(--ink-muted)] absolute left-3 top-2.5 pointer-events-none" />
+                <input
+                  type="text"
+                  value={searchFilter}
+                  onChange={(e) => setSearchFilter(e.target.value)}
+                  placeholder="Filter by target, company, owner, or ID…"
+                  aria-label="Filter inspections"
+                  className="w-full bg-[var(--surface-0)] border border-[var(--border-light)] rounded-xl pl-9 pr-3 py-2 text-xs sm:text-sm text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none focus:border-[var(--brand-primary)]"
+                />
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Status filter">
+                {(
+                  [
+                    ["all", "All"],
+                    ["completed", "Completed"],
+                    ["failed", "Failed"],
+                    ["active", "Active"],
+                  ] as const
+                ).map(([id, label]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    aria-pressed={inspStatusFilter === id}
+                    onClick={() => setInspStatusFilter(id)}
+                    className={`rounded-lg px-2.5 py-1 text-xs font-medium transition-colors ${
+                      inspStatusFilter === id
+                        ? "bg-[var(--surface-accent)] text-[var(--brand-primary)] font-semibold"
+                        : "text-[var(--ink-secondary)] hover:bg-[var(--surface-2)]"
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="flex items-center gap-1 border-l border-[var(--border-subtle)] pl-2" role="group" aria-label="Input type filter">
+                {(
+                  [
+                    ["all", "All types"],
+                    ["link", "URL"],
+                    ["message", "Message"],
+                  ] as const
+                ).map(([id, label]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    aria-pressed={inspTypeFilter === id}
+                    onClick={() => setInspTypeFilter(id)}
+                    className={`rounded-lg px-2.5 py-1 text-xs font-medium transition-colors ${
+                      inspTypeFilter === id
+                        ? "bg-[var(--surface-2)] text-[var(--ink-primary)] font-semibold"
+                        : "text-[var(--ink-muted)] hover:bg-[var(--surface-2)]"
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
             </div>
-            <span className="text-xs font-mono text-[var(--ink-muted)]">
-              {filteredInspections.length} recorded inspection(s)
+
+            <span className="text-xs text-[var(--ink-muted)] tabular-nums">
+              {filteredInspections.length} inspection(s)
             </span>
           </div>
 
-          {/* Desktop Table View */}
           <div className="hidden md:block">
             <Table
-              head={["Timestamp", "Type", "Target / Company", "Status", "Finding", "Engine", "Actions"]}
-              empty="No inspections have been recorded yet."
+              head={["Timestamp", "Type", "Target / company", "Status", "Finding", "Execution", "Actions"]}
+              empty="No inspections match the current filter."
               rows={filteredInspections.map((i) => [
                 formatDateTime(i.createdAt),
-                <span key="type" className="uppercase font-mono text-[10px] bg-[var(--surface-2)] px-1.5 py-0.5 rounded">
+                <span key="type" className="bg-[var(--surface-2)] px-2 py-0.5 rounded text-xs font-mono">
                   {i.inputType}
                 </span>,
-                <div key="targ" className="min-w-0 max-w-[240px]">
-                  <p className="truncate font-semibold text-[var(--ink-primary)]" title={i.research?.company.name ?? i.submission.claimedCompany ?? i.submission.url ?? i.id}>
-                    {i.research?.company.name ?? i.submission.claimedCompany ?? i.submission.url ?? `Message (${i.submission.textLength ?? 0} chars)`}
+                <div key="targ" className="min-w-0 max-w-[260px]">
+                  <p
+                    className="truncate font-semibold text-[var(--ink-primary)]"
+                    title={i.research?.company.name ?? i.submission.claimedCompany ?? i.submission.url ?? i.id}
+                  >
+                    {i.research?.company.name ??
+                      i.submission.claimedCompany ??
+                      i.submission.url ??
+                      `Message (${i.submission.textLength ?? 0} chars)`}
                   </p>
-                  {i.submission.url && (
-                    <p className="truncate text-[11px] font-mono text-[var(--ink-muted)]" title={i.submission.url}>
-                      {i.submission.url}
-                    </p>
-                  )}
+                  <p className="truncate text-[11px] font-mono text-[var(--ink-muted)]" title={i.submission.url ?? i.ownerUid}>
+                    {i.submission.url ?? `Owner ${i.ownerUid.slice(0, 12)}…`}
+                  </p>
                 </div>,
                 <StatusBadge key="st" inspectionStatus={i.status} size="sm" />,
                 i.research?.status ? (
                   <StatusBadge key="rs" researchStatus={i.research.status} size="sm" />
                 ) : (
-                  "—"
+                  <span key="rs-empty" className="text-[var(--ink-muted)]">—</span>
                 ),
-                <span key="prov" className="text-[11px] font-mono text-[var(--ink-muted)]">
-                  {i.provider ? `${i.provider}${i.fromCache ? " · cache" : ""}${i.fallbackOccurred ? " (fb)" : ""}` : "local"}
-                </span>,
+                <div key="prov" className="text-xs text-[var(--ink-secondary)]">
+                  <span className="font-mono">
+                    {i.provider ? `${i.provider}${i.fallbackOccurred ? " (fb)" : ""}` : "local"}
+                  </span>
+                  {i.fromCache && (
+                    <span className="ml-1.5 inline-flex items-center gap-0.5 text-[var(--brand-primary)] font-medium">
+                      <Database className="w-3 h-3" aria-hidden="true" />
+                      cache
+                    </span>
+                  )}
+                  {i.research?.sources && (
+                    <span className="block text-[11px] text-[var(--ink-muted)] tabular-nums">
+                      {i.research.sources.length} source(s)
+                    </span>
+                  )}
+                </div>,
                 <Link
                   key="act"
                   href={`/app/admin/reports/${encodeURIComponent(i.id)}`}
-                  className="inline-flex items-center gap-1 text-[var(--brand-primary)] hover:underline font-bold text-xs"
+                  className="inline-flex items-center gap-1 text-[var(--brand-primary)] hover:underline font-semibold text-xs whitespace-nowrap"
                 >
                   <span>Inspect report</span>
                   <ExternalLink className="w-3 h-3" />
@@ -568,23 +701,32 @@ export default function AdminPage() {
             />
           </div>
 
-          {/* Mobile Card View */}
           <div className="md:hidden space-y-3">
             {filteredInspections.length === 0 ? (
-              <p className="p-8 text-center text-xs font-mono text-[var(--ink-muted)] border border-dashed rounded-2xl">
+              <p className="p-8 text-center text-xs text-[var(--ink-muted)] border border-dashed border-[var(--border-light)] rounded-2xl">
                 No inspections found.
               </p>
             ) : (
               filteredInspections.map((i) => (
                 <MobileDataCard
                   key={i.id}
-                  title={i.research?.company.name ?? i.submission.claimedCompany ?? i.submission.url ?? `Message (${i.submission.textLength ?? 0} chars)`}
+                  title={
+                    i.research?.company.name ??
+                    i.submission.claimedCompany ??
+                    i.submission.url ??
+                    `Message (${i.submission.textLength ?? 0} chars)`
+                  }
                   subtitle={i.submission.url ?? i.id}
                   href={`/app/admin/reports/${encodeURIComponent(i.id)}`}
                   tag={<StatusBadge inspectionStatus={i.status} size="sm" />}
                   metadata={[
                     { label: "Date", value: formatDateTime(i.createdAt) },
-                    { label: "Finding", value: i.research?.status ? i.research.status.replace(/_/g, " ") : i.error?.code ?? "Pending" },
+                    {
+                      label: "Finding",
+                      value: i.research?.status
+                        ? i.research.status.replace(/_/g, " ")
+                        : i.error?.code ?? "Pending",
+                    },
                   ]}
                 />
               ))
@@ -599,55 +741,72 @@ export default function AdminPage() {
       {view === "ai" && overview && (
         <div className="space-y-6">
           <div className="grid sm:grid-cols-2 gap-4">
-            <div className="rounded-2xl border border-[var(--border-light)] bg-[var(--surface-0)] p-6 space-y-3 shadow-xs">
+            <div className="rounded-2xl border border-[var(--border-light)] bg-[var(--surface-0)] p-6 space-y-3">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <Sparkles className="w-4 h-4 text-[var(--brand-primary)]" />
-                  <h3 className="text-sm font-bold text-[var(--ink-primary)]">Google Gemini (Primary)</h3>
+                  <h3 className="text-sm font-semibold text-[var(--ink-primary)]">Google Gemini (Primary)</h3>
                 </div>
                 <span
-                  className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded border ${
+                  className={`text-xs font-medium px-2.5 py-0.5 rounded-full border ${
                     overview.ai.geminiConfigured
-                      ? "bg-emerald-50 text-emerald-800 border-emerald-200"
-                      : "bg-slate-50 text-slate-700 border-slate-200"
+                      ? "bg-[var(--status-verified-bg)] text-[var(--status-verified-text)] border-[var(--status-verified-border)]"
+                      : "bg-[var(--status-neutral-bg)] text-[var(--status-neutral-text)] border-[var(--status-neutral-border)]"
                   }`}
                 >
-                  {overview.ai.geminiConfigured ? "CONFIGURED" : "PENDING"}
+                  {overview.ai.geminiConfigured ? "Configured" : "Not configured"}
                 </span>
               </div>
-              <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
-                Preferred model: <code className="font-mono text-[11px] bg-[var(--surface-2)] px-1 py-0.5 rounded">gemini-3.8-flash</code>.
-                Analyzes submitted text, corporate claims, and public disclosures with structured outputs.
+              <p className="text-xs sm:text-sm text-[var(--ink-secondary)] leading-relaxed">
+                Configured for primary company, domain, and public-web investigation with Google Search grounding and structured verification outputs.
               </p>
-              <div className="pt-2 border-t border-[var(--border-subtle)] text-[11px] font-mono text-[var(--ink-muted)]">
-                Processed requests: {overview.usage.providers.gemini ?? 0}
+              <div className="pt-3 border-t border-[var(--border-subtle)] text-xs text-[var(--ink-muted)] tabular-nums">
+                Recorded requests: {fmtMetric(overview.usage.providers.gemini)}
               </div>
             </div>
 
-            <div className="rounded-2xl border border-[var(--border-light)] bg-[var(--surface-0)] p-6 space-y-3 shadow-xs">
+            <div className="rounded-2xl border border-[var(--border-light)] bg-[var(--surface-0)] p-6 space-y-3">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <Cpu className="w-4 h-4 text-purple-600" />
-                  <h3 className="text-sm font-bold text-[var(--ink-primary)]">OpenAI (Fallback Engine)</h3>
+                  <Cpu className="w-4 h-4 text-[var(--brand-primary)]" />
+                  <h3 className="text-sm font-semibold text-[var(--ink-primary)]">OpenAI (Fallback)</h3>
                 </div>
                 <span
-                  className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded border ${
+                  className={`text-xs font-medium px-2.5 py-0.5 rounded-full border ${
                     overview.ai.openaiConfigured
-                      ? "bg-emerald-50 text-emerald-800 border-emerald-200"
-                      : "bg-slate-50 text-slate-700 border-slate-200"
+                      ? "bg-[var(--status-verified-bg)] text-[var(--status-verified-text)] border-[var(--status-verified-border)]"
+                      : "bg-[var(--status-neutral-bg)] text-[var(--status-neutral-text)] border-[var(--status-neutral-border)]"
                   }`}
                 >
-                  {overview.ai.openaiConfigured ? "CONFIGURED" : "NOT CONFIGURED"}
+                  {overview.ai.openaiConfigured ? "Configured" : "Not configured"}
                 </span>
               </div>
-              <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
-                Preferred model: <code className="font-mono text-[11px] bg-[var(--surface-2)] px-1 py-0.5 rounded">gpt-6-luna</code>.
-                Engaged automatically if primary provider encounters quota, rate limits, or transient 5xx errors.
+              <p className="text-xs sm:text-sm text-[var(--ink-secondary)] leading-relaxed">
+                Engaged automatically when the primary provider encounters quota exhaustion, rate limits, or transient upstream failures.
               </p>
-              <div className="pt-2 border-t border-[var(--border-subtle)] text-[11px] font-mono text-[var(--ink-muted)]">
-                Processed requests: {overview.usage.providers.openai ?? 0} · Fallback events: {overview.usage.fallbacks}
+              <div className="pt-3 border-t border-[var(--border-subtle)] text-xs text-[var(--ink-muted)] tabular-nums">
+                Recorded requests: {fmtMetric(overview.usage.providers.openai)} · Fallbacks: {fmtMetric(overview.usage.fallbacks)}
               </div>
             </div>
+          </div>
+
+          <div className="rounded-2xl border border-[var(--border-light)] bg-[var(--surface-0)] p-5 flex flex-wrap items-center justify-between gap-3 text-xs text-[var(--ink-secondary)]">
+            <div className="space-y-0.5">
+              <p className="font-semibold text-[var(--ink-primary)]">Strategy &amp; grounding policy</p>
+              <p>
+                Active strategy: <span className="font-mono text-[var(--ink-primary)]">{overview.ai.strategy.replace(/_/g, " ")}</span> · Web search grounding: <span className="font-semibold text-[var(--ink-primary)]">{overview.ai.webSearchEnabled ? "Enabled" : "Disabled"}</span>
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setState("loading");
+                setView("health");
+              }}
+              className="rounded-xl border border-[var(--border-light)] bg-[var(--surface-1)] px-3.5 py-1.5 text-xs font-semibold text-[var(--ink-primary)] hover:bg-[var(--surface-2)] transition-colors"
+            >
+              Verify live access
+            </button>
           </div>
         </div>
       )}
@@ -655,27 +814,30 @@ export default function AdminPage() {
       {/* VIEW 5: SYSTEM HEALTH */}
       {view === "health" && overview && (
         <div className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border-light)] bg-[var(--surface-0)] p-4">
-            <div className="space-y-0.5">
-              <p className="text-xs font-mono font-bold uppercase tracking-wider text-[var(--ink-primary)]">
-                Live Runtime Provider &amp; Cache Diagnostics
-              </p>
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border-light)] bg-[var(--surface-0)] p-5">
+            <div className="space-y-1">
+              <div className="flex items-center gap-2">
+                <Activity className="w-4 h-4 text-[var(--brand-primary)]" aria-hidden="true" />
+                <p className="text-sm font-semibold text-[var(--ink-primary)]">
+                  Live runtime provider &amp; cache diagnostics
+                </p>
+              </div>
               <p className="text-xs text-[var(--ink-secondary)]">
-                Verifies Secret Manager access, Gemini/OpenAI authentication, and Upstash Redis locks directly inside Cloud Run.
+                Executes live end-to-end checks for Secret Manager credentials, Gemini/OpenAI authentication, and Upstash Redis locks &amp; TTL inside Cloud Run.
               </p>
             </div>
             <button
               type="button"
               onClick={runLiveDiagnostics}
               disabled={smokeBusy}
-              className="rounded-xl bg-[var(--ink-primary)] px-4 py-2 text-xs font-semibold text-white hover:bg-[var(--brand-primary)] disabled:opacity-50 transition-colors"
+              className="rounded-xl bg-[var(--brand-primary)] px-4 py-2 text-xs font-semibold text-white hover:bg-[var(--brand-secondary)] disabled:opacity-50 transition-colors"
             >
               {smokeBusy ? "Running diagnostics…" : "Run live diagnostics"}
             </button>
           </div>
 
           {smokeError && (
-            <div role="alert" className="rounded-2xl border border-[var(--status-risk-border)] bg-[var(--status-risk-bg)] p-3 text-xs text-[var(--status-risk-text)]">
+            <div role="alert" className="rounded-2xl border border-[var(--status-risk-border)] bg-[var(--status-risk-bg)] p-4 text-xs text-[var(--status-risk-text)]">
               {smokeError}
             </div>
           )}
@@ -685,21 +847,21 @@ export default function AdminPage() {
               <AdminHealthIndicator
                 name={`Gemini (${smoke.gemini.model})`}
                 status={smoke.gemini.ok ? "healthy" : smoke.gemini.configured ? "down" : "disabled"}
-                statusLabel={smoke.gemini.ok ? `PASS · ${smoke.gemini.durationMs}ms` : smoke.gemini.errorKind ?? "FAILED"}
+                statusLabel={smoke.gemini.ok ? `Pass · ${smoke.gemini.durationMs}ms` : smoke.gemini.errorKind ?? "Failed"}
                 detail={smoke.gemini.validJson ? "Authenticated · valid JSON" : "Auth or response check failed"}
                 lastChecked={formatDateTime(smoke.checkedAt)}
               />
               <AdminHealthIndicator
                 name={`OpenAI (${smoke.openai.model})`}
                 status={smoke.openai.ok ? "healthy" : smoke.openai.configured ? "down" : "disabled"}
-                statusLabel={smoke.openai.ok ? `PASS · ${smoke.openai.durationMs}ms` : smoke.openai.errorKind ?? "FAILED"}
+                statusLabel={smoke.openai.ok ? `Pass · ${smoke.openai.durationMs}ms` : smoke.openai.errorKind ?? "Failed"}
                 detail={smoke.openai.validJson ? "Authenticated · valid JSON" : "Auth or response check failed"}
                 lastChecked={formatDateTime(smoke.checkedAt)}
               />
               <AdminHealthIndicator
                 name="Upstash Redis Locks & TTL"
                 status={smoke.redis.ok ? "healthy" : smoke.redis.configured ? "down" : "disabled"}
-                statusLabel={smoke.redis.ok ? "PASS" : "FAILED"}
+                statusLabel={smoke.redis.ok ? "Pass" : "Failed"}
                 detail={`PING:${smoke.redis.ping ? "ok" : "no"} · TTL:${smoke.redis.setGetTtl ? "ok" : "no"} · NX:${smoke.redis.lockAcquire && smoke.redis.lockConflict && smoke.redis.lockRelease ? "ok" : "no"}`}
                 lastChecked={formatDateTime(smoke.checkedAt)}
               />
@@ -708,30 +870,29 @@ export default function AdminPage() {
 
           <div className="grid gap-3">
             <AdminHealthIndicator
-              name="Google Cloud Firestore"
-              status="healthy"
-              statusLabel="HEALTHY"
-              detail="asia-southeast1 · Active replication & document persistence"
-              lastChecked="Live connection"
+              name="Cloud Firestore"
+              status={overview.counts.partial ? "degraded" : "healthy"}
+              statusLabel={overview.counts.partial ? "Partial" : "Reachable"}
+              detail="asia-southeast1 · Document database"
+              lastChecked="Live query"
             />
             <AdminHealthIndicator
               name="Upstash Redis REST Cluster"
               status={overview.redisConfigured ? (overview.redisReachable ? "healthy" : "down") : "disabled"}
-              statusLabel={overview.redisConfigured ? (overview.redisReachable ? "ONLINE" : "OFFLINE") : "DISABLED"}
-              detail={overview.redisConfigured ? "Transient cache & rate limiting" : "No REST credentials in Secret Manager"}
-            />
-            <AdminHealthIndicator
-              name="Google Cloud Run / App Hosting"
-              status="healthy"
-              statusLabel="SERVING"
-              detail="Next.js 16 container instances · Autoscaling 0–2"
-              lastChecked="Live deployment"
+              statusLabel={
+                overview.redisConfigured
+                  ? overview.redisReachable
+                    ? "Online"
+                    : "Offline"
+                  : "Not configured"
+              }
+              detail={overview.redisConfigured ? "Transient research cache & rate limiting" : "No REST credentials configured"}
             />
             <AdminHealthIndicator
               name="Research Safety Kill Switch"
-              status={overview.ai.enabled ? "healthy" : "disabled"}
-              statusLabel={overview.ai.enabled ? "ENABLED" : "PAUSED"}
-              detail="AI_INSPECTIONS_ENABLED in apphosting.yaml"
+              status={overview.ai.enabled ? "configured" : "disabled"}
+              statusLabel={overview.ai.enabled ? "Enabled" : "Paused"}
+              detail="AI_INSPECTIONS_ENABLED runtime policy"
             />
           </div>
         </div>
@@ -741,33 +902,68 @@ export default function AdminPage() {
       {view === "usage" && (
         <div className="space-y-4">
           <div className="flex items-center justify-between border-b border-[var(--border-subtle)] pb-2.5">
-            <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-[var(--ink-primary)]">
-              Recorded Operational Audit Log
+            <h3 className="text-sm font-semibold text-[var(--ink-primary)]">
+              Recorded operational audit log
             </h3>
-            <span className="text-xs font-mono text-[var(--ink-muted)]">
+            <span className="text-xs text-[var(--ink-muted)] tabular-nums">
               {usage.items.length} event(s)
             </span>
           </div>
 
-          <Table
-            head={["Timestamp", "Event type", "Provider / model", "Execution details"]}
-            empty="No data yet"
-            rows={usage.items.map((u) => [
-              formatDateTime(u.timestamp),
-              <span key="type" className="bg-[var(--surface-2)] px-2 py-0.5 rounded text-[11px] font-mono">
-                {u.type}
-              </span>,
-              u.provider ? `${u.provider} / ${u.model ?? "?"}` : "—",
-              [
-                u.cacheEvent && `cache ${u.cacheEvent}`,
-                u.fallback && "fallback used",
-                u.webSearchUsed && "web search",
-                u.success === false && `failed ${u.code ?? ""}`,
-              ]
-                .filter(Boolean)
-                .join(", ") || "Normal execution",
-            ])}
-          />
+          {usage.items.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-[var(--border-light)] bg-[var(--surface-0)] p-8 text-center text-xs sm:text-sm text-[var(--ink-secondary)]">
+              No data yet
+            </div>
+          ) : (
+            <>
+              <div className="hidden md:block">
+                <Table
+                  head={["Timestamp", "Event type", "Provider / model", "Execution details"]}
+                  empty="No data yet"
+                  rows={usage.items.map((u) => [
+                    formatDateTime(u.timestamp),
+                    <span key="type" className="bg-[var(--surface-2)] px-2 py-0.5 rounded text-xs font-mono">
+                      {u.type}
+                    </span>,
+                    u.provider ? <span className="font-mono">{`${u.provider} / ${u.model ?? "?"}`}</span> : "—",
+                    [
+                      u.cacheEvent && `cache ${u.cacheEvent}`,
+                      u.fallback && "fallback used",
+                      u.webSearchUsed && "web search",
+                      u.success === false && `failed ${u.code ?? ""}`,
+                    ]
+                      .filter(Boolean)
+                      .join(", ") || "Normal execution",
+                  ])}
+                />
+              </div>
+
+              <div className="md:hidden space-y-3">
+                {usage.items.map((u) => (
+                  <MobileDataCard
+                    key={u.id}
+                    title={u.type}
+                    subtitle={u.provider ? `${u.provider} / ${u.model ?? "?"}` : "System event"}
+                    metadata={[
+                      { label: "Timestamp", value: formatDateTime(u.timestamp) },
+                      {
+                        label: "Details",
+                        value:
+                          [
+                            u.cacheEvent && `cache ${u.cacheEvent}`,
+                            u.fallback && "fallback",
+                            u.webSearchUsed && "web search",
+                            u.success === false && `failed ${u.code ?? ""}`,
+                          ]
+                            .filter(Boolean)
+                            .join(", ") || "Normal",
+                      },
+                    ]}
+                  />
+                ))}
+              </div>
+            </>
+          )}
 
           {moreButton(usage)}
         </div>

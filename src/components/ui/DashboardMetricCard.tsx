@@ -14,31 +14,26 @@ export interface MetricCardProps {
 const VARIANT_STYLES = {
   neutral: {
     border: "border-[var(--border-light)]",
-    iconBg: "bg-[var(--surface-2)]",
-    iconColor: "text-[var(--ink-secondary)]",
+    iconColor: "text-[var(--ink-muted)]",
     valueColor: "text-[var(--ink-primary)]",
   },
   safe: {
-    border: "border-[var(--status-safe-border)]",
-    iconBg: "bg-[var(--status-safe-bg)]",
+    border: "border-[var(--border-light)]",
     iconColor: "text-[var(--status-safe-text)]",
-    valueColor: "text-[var(--ink-primary)]",
+    valueColor: "text-[var(--status-safe-text)]",
   },
   caution: {
-    border: "border-[var(--status-review-border)]",
-    iconBg: "bg-[var(--status-review-bg)]",
+    border: "border-[var(--border-light)]",
     iconColor: "text-[var(--status-review-text)]",
-    valueColor: "text-[var(--ink-primary)]",
+    valueColor: "text-[var(--status-review-text)]",
   },
   risk: {
-    border: "border-[var(--status-risk-border)]",
-    iconBg: "bg-[var(--status-risk-bg)]",
+    border: "border-[var(--border-light)]",
     iconColor: "text-[var(--status-risk-text)]",
-    valueColor: "text-[var(--ink-primary)]",
+    valueColor: "text-[var(--status-risk-text)]",
   },
   brand: {
-    border: "border-[var(--brand-primary)]/20",
-    iconBg: "bg-[var(--surface-accent)]",
+    border: "border-[var(--border-light)]",
     iconColor: "text-[var(--brand-primary)]",
     valueColor: "text-[var(--brand-primary)]",
   },
@@ -54,28 +49,24 @@ export function DashboardMetricCard({
   loading = false,
 }: MetricCardProps) {
   const styles = VARIANT_STYLES[variant];
+  const isUnavailable = value === "Unavailable";
 
   return (
     <div
-      className={`rounded-2xl border ${styles.border} bg-[var(--surface-0)] p-4 sm:p-5 shadow-xs transition-shadow duration-200 hover:shadow-sm`}
+      className={`rounded-xl border ${styles.border} bg-[var(--surface-0)] p-4 sm:p-5 transition-colors`}
     >
       <div className="flex items-center justify-between gap-2">
-        <span className="text-xs font-mono font-medium uppercase tracking-wider text-[var(--ink-muted)] truncate">
+        <span className="text-xs font-medium text-[var(--ink-secondary)] truncate">
           {label}
         </span>
-        {Icon && (
-          <div
-            className={`grid place-items-center w-7 h-7 rounded-lg ${styles.iconBg} ${styles.iconColor} shrink-0`}
-            aria-hidden="true"
-          >
-            <Icon className="w-3.5 h-3.5" />
-          </div>
-        )}
+        {Icon && <Icon className={`w-4 h-4 ${styles.iconColor} shrink-0`} aria-hidden="true" />}
       </div>
 
-      <div className="mt-3 flex items-baseline gap-2">
+      <div className="mt-2.5 flex items-baseline gap-2">
         <span
-          className={`text-2xl sm:text-3xl font-extrabold tracking-tight ${styles.valueColor}`}
+          className={`tabular-nums tracking-tight font-semibold ${
+            isUnavailable ? "text-base text-[var(--status-review-text)]" : `text-2xl sm:text-3xl ${styles.valueColor}`
+          }`}
           data-testid={testId}
         >
           {loading ? "–" : value}
@@ -83,7 +74,7 @@ export function DashboardMetricCard({
       </div>
 
       {sublabel && (
-        <p className="mt-1 text-[11px] font-mono text-[var(--ink-muted)] truncate">
+        <p className="mt-1 text-xs text-[var(--ink-muted)] truncate">
           {sublabel}
         </p>
       )}

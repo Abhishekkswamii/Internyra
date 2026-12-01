@@ -18,15 +18,16 @@
     --brand-primary: #345dff;
     --brand-secondary: #2447d6;
     --brand-accent: #6488ff;
-    --brand-glow: rgba(52, 93, 255, 0.08);
+    --brand-glow: rgba(52, 93, 255, 0.12);
     --citrus: #d8ee70;
     --neutral-muted: #e9e7e0;
 
     --border-light: #e5e4de;
     --border-subtle: #edece6;
+    --border-medium: #d4d2c9;
     --border-focus: #345dff;
 
-    /* Semantic Status Tokens */
+    /* Semantic Status Tokens (Light) */
     --status-safe-bg: #edf7f2;
     --status-safe-text: #1b7340;
     --status-safe-border: #c6e9d5;
@@ -42,6 +43,10 @@
     --status-review-border: #fce1b6;
     --status-review-dot: #d97706;
 
+    --status-caution-bg: #fef7ec;
+    --status-caution-text: #9e5b0e;
+    --status-caution-border: #fce1b6;
+
     --status-insufficient-bg: #f4f3ef;
     --status-insufficient-text: #5c6270;
     --status-insufficient-border: #dddcd6;
@@ -52,6 +57,57 @@
     --radius-lg: 16px;
     --radius-xl: 24px;
     --radius-full: 9999px;
+  }
+
+  html.dark {
+    --canvas: #0b0f17;
+    --canvas-subtle: #111723;
+    --surface-0: #121824;
+    --surface-1: #171f2e;
+    --surface-2: #1e293b;
+    --surface-accent: rgba(91, 127, 255, 0.16);
+    --surface-hover: #212c3f;
+
+    --ink-primary: #f1f5f9;
+    --ink-secondary: #cbd5e1;
+    --ink-muted: #94a3b8;
+    --ink-faint: #64748b;
+
+    --brand-primary: #5b7fff;
+    --brand-secondary: #a2b8ff;
+    --brand-accent: #8ca8ff;
+    --brand-glow: rgba(91, 127, 255, 0.2);
+    --neutral-muted: #1e293b;
+
+    --border-light: rgba(148, 163, 184, 0.18);
+    --border-subtle: rgba(148, 163, 184, 0.11);
+    --border-medium: rgba(148, 163, 184, 0.28);
+    --border-focus: #5b7fff;
+
+    /* Semantic Status Tokens (Dark — calibrated legibility) */
+    --status-safe-bg: rgba(16, 185, 129, 0.14);
+    --status-safe-text: #6ee7b7;
+    --status-safe-border: rgba(52, 211, 153, 0.28);
+    --status-safe-dot: #34d399;
+
+    --status-risk-bg: rgba(244, 63, 94, 0.14);
+    --status-risk-text: #fda4af;
+    --status-risk-border: rgba(251, 113, 133, 0.3);
+    --status-risk-dot: #fb7185;
+
+    --status-review-bg: rgba(245, 158, 11, 0.15);
+    --status-review-text: #fcd34d;
+    --status-review-border: rgba(251, 191, 36, 0.3);
+    --status-review-dot: #fbbf24;
+
+    --status-caution-bg: rgba(245, 158, 11, 0.15);
+    --status-caution-text: #fcd34d;
+    --status-caution-border: rgba(251, 191, 36, 0.3);
+
+    --status-insufficient-bg: rgba(148, 163, 184, 0.12);
+    --status-insufficient-text: #cbd5e1;
+    --status-insufficient-border: rgba(148, 163, 184, 0.24);
+    --status-insufficient-dot: #94a3b8;
   }
 }
 

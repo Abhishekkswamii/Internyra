@@ -1,119 +1,168 @@
 "use client";
 
-import { Suspense, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   Plus,
-  ShieldCheck,
+  ShieldAlert,
+  ChevronRight,
+  RotateCw,
+  FileText,
+  Globe,
+  MessageSquare,
   CheckCircle2,
   AlertTriangle,
-  RotateCw,
-  ChevronRight,
+  ShieldCheck,
   Sparkles,
-  ShieldAlert,
-  HelpCircle,
-  FileText,
+  Lock,
+  Search,
+  Database,
 } from "lucide-react";
-import { useApi, type Inspection } from "@/lib/inspections-client";
 import { useAuth } from "@/lib/firebase/auth-context";
 import { resendVerification } from "@/lib/firebase/client";
-import { formatDate } from "@/components/report/meta";
+import { useApi, type Inspection } from "@/lib/inspections-client";
 import { AppPageHeader } from "@/components/ui/AppPageHeader";
 import { DashboardMetricCard } from "@/components/ui/DashboardMetricCard";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { MetricTilesSkeleton } from "@/components/ui/LoadingSkeleton";
 
+function formatDate(iso: string) {
+  try {
+    return new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(new Date(iso));
+  } catch {
+    return iso.slice(0, 10);
+  }
+}
+
 function titleOf(i: Inspection): string {
   const s = i.submission;
-  if (s.claimedCompany) return s.claimedCompany;
-  if (s.url) {
+  const company = i.research?.company.name ?? s.claimedCompany;
+  const role = i.research?.opportunityProfile?.programName ?? i.research?.role ?? s.claimedRole;
+  if (company && role) return `${company} — ${role}`;
+  if (company) return company;
+  if (i.inputType === "link" && (s.normalizedUrl || s.url)) {
+    const raw = s.normalizedUrl ?? s.url!;
     try {
-      return new URL(s.url).hostname;
+      return new URL(raw).hostname;
     } catch {
-      return s.url;
+      return raw;
     }
   }
-  return `Pasted message (${s.textLength ?? 0} characters)`;
+  return `Recruiter message (${s.textLength ?? 0} characters)`;
 }
 
 function subtitleOf(i: Inspection): string {
-  const s = i.submission;
-  if (s.claimedRole) return s.claimedRole;
-  if (s.url) return s.url;
-  return `Text analysis · ${s.textLength ?? 0} characters`;
+  if (i.status === "failed") return i.error?.message ?? "Could not complete the inspection";
+  if (i.status === "queued" || i.status === "running") return "Research in progress";
+  if (i.research?.summary) return i.research.summary;
+  if (i.submission.claimedRole) return i.submission.claimedRole;
+  if (i.submission.url) return i.submission.url;
+  return "Report ready";
+}
+
+type StatusFilter = "all" | "completed" | "attention" | "in_progress" | "failed";
+
+function isAttention(i: Inspection) {
+  return (
+    i.research?.status === "suspicious_indicators_found" ||
+    i.research?.status === "needs_caution"
+  );
 }
 
 function DashboardContent() {
-  const filter = useSearchParams().get("search")?.toLowerCase() ?? "";
-  const api = useApi();
   const { user } = useAuth();
-  const [items, setItems] = useState<Inspection[]>([]);
-  const [cursor, setCursor] = useState<string | null>(null);
-  const [state, setState] = useState<"loading" | "ready" | "error">("loading");
-  const [error, setError] = useState("");
-  const [more, setMore] = useState(false);
-  const [verifyMsg, setVerifyMsg] = useState<string | null>(null);
+  const api = useApi();
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const q = (searchParams.get("search") ?? searchParams.get("q") ?? "").trim().toLowerCase();
+
   const needsVerification = Boolean(
     user && !user.emailVerified && user.providerData.some((p) => p.providerId === "password")
   );
 
+  const [items, setItems] = useState<Inspection[]>([]);
+  const [cursor, setCursor] = useState<string | null>(null);
+  const [state, setState] = useState<"loading" | "ready" | "error">("loading");
+  const [error, setError] = useState<string | null>(null);
+  const [more, setMore] = useState(false);
+  const [verifyMsg, setVerifyMsg] = useState<string | null>(null);
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
+  const [localSearch, setLocalSearch] = useState<string | null>(null);
+
   const fetchPage = useCallback(
-    (after: string | null) =>
-      api<{ inspections: Inspection[]; nextCursor: string | null }>(
-        `/api/inspections?limit=20${after ? `&cursor=${encodeURIComponent(after)}` : ""}`
-      ),
+    (c?: string | null) => {
+      const qs = new URLSearchParams({ limit: "20" });
+      if (c) qs.set("cursor", c);
+      return api<{ inspections: Inspection[]; nextCursor: string | null }>(`/api/inspections?${qs}`);
+    },
     [api]
   );
 
-  const apply = useCallback(
-    (r: Awaited<ReturnType<typeof fetchPage>>, append: boolean) => {
-      if (!r.ok) {
-        setError(r.message);
-        setState("error");
-        return;
-      }
-      setItems((prev) => (append ? [...prev, ...r.data.inspections] : r.data.inspections));
-      setCursor(r.data.nextCursor);
-      setState("ready");
-    },
-    []
-  );
+  const apply = useCallback((r: Awaited<ReturnType<typeof fetchPage>>, append: boolean) => {
+    if (!r.ok) {
+      setError(r.message);
+      setState("error");
+      return;
+    }
+    setItems((prev) => (append ? [...prev, ...r.data.inspections] : r.data.inspections));
+    setCursor(r.data.nextCursor);
+    setState("ready");
+  }, []);
 
   useEffect(() => {
-    if (!user) return;
-    let alive = true;
-    void fetchPage(null).then((r) => alive && apply(r, false));
+    let cancel = false;
+    void fetchPage().then((r) => {
+      if (!cancel) apply(r, false);
+    });
     return () => {
-      alive = false;
+      cancel = true;
     };
-  }, [user, fetchPage, apply]);
+  }, [fetchPage, apply]);
 
-  const shown = filter
-    ? items.filter((i) => `${titleOf(i)} ${i.submission.url ?? ""}`.toLowerCase().includes(filter))
-    : items;
+  const activeQuery = (localSearch ?? q).trim().toLowerCase();
+
+  const shown = useMemo(() => {
+    return items.filter((i) => {
+      if (statusFilter === "completed" && i.status !== "completed") return false;
+      if (statusFilter === "attention" && !isAttention(i)) return false;
+      if (statusFilter === "in_progress" && i.status !== "queued" && i.status !== "running") return false;
+      if (statusFilter === "failed" && i.status !== "failed") return false;
+      if (activeQuery) {
+        const hay = `${titleOf(i)} ${subtitleOf(i)} ${i.submission.url ?? ""} ${i.submission.claimedCompany ?? ""}`.toLowerCase();
+        if (!hay.includes(activeQuery)) return false;
+      }
+      return true;
+    });
+  }, [items, statusFilter, activeQuery]);
 
   const count = (f: (i: Inspection) => boolean) => items.filter(f).length;
-  const attention = count(
-    (i) =>
-      i.research?.status === "suspicious_indicators_found" ||
-      i.research?.status === "needs_caution"
-  );
+  const attention = count(isAttention);
   const completed = count((i) => i.status === "completed");
   const inProgress = count((i) => i.status === "queued" || i.status === "running");
 
+  const firstName = user?.displayName?.split(" ")[0];
+
+  const filterChips: Array<{ id: StatusFilter; label: string }> = [
+    { id: "all", label: "All" },
+    { id: "completed", label: "Completed" },
+    { id: "attention", label: "Needs attention" },
+    { id: "in_progress", label: "In progress" },
+    { id: "failed", label: "Failed" },
+  ];
+
   return (
-    <div className="space-y-8 animate-fade-in">
+    <div className="space-y-8 animate-fade-in pb-8">
       {/* Workspace Header */}
       <AppPageHeader
         title="Your workspace"
-        eyebrow="Student Verification Console"
-        description="Track your internship checks, review findings from verified sources, and manage your private reports."
+        eyebrow={firstName ? `Welcome back, ${firstName}` : "Student workspace"}
+        description="Review your internship checks, verify links or recruiter outreach, and read the public evidence behind every report."
         actions={
           <Link
             href="/app/verify"
-            className="inline-flex items-center gap-2 rounded-xl bg-[var(--ink-primary)] px-4 py-2.5 text-xs font-semibold text-white shadow-xs hover:bg-[var(--brand-primary)] transition-all active:scale-95"
+            className="inline-flex items-center gap-2 rounded-xl bg-[var(--brand-primary)] px-4.5 py-2.5 text-xs sm:text-sm font-semibold text-white shadow-xs hover:bg-[var(--brand-secondary)] transition-all active:scale-[0.98]"
           >
             <Plus className="w-4 h-4" aria-hidden="true" />
             <span>New inspection</span>
@@ -121,15 +170,15 @@ function DashboardContent() {
         }
       />
 
-      {/* Verification notice if email not verified */}
+      {/* Email Verification Notice */}
       {needsVerification && (
         <div
           role="status"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50/90 p-4 text-xs text-amber-900"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--status-review-border)] bg-[var(--status-review-bg)] p-4 text-xs sm:text-sm text-[var(--status-review-text)]"
           data-testid="verify-banner"
         >
           <div className="flex items-center gap-2.5">
-            <ShieldAlert className="w-4 h-4 text-amber-700 shrink-0" />
+            <ShieldAlert className="w-4 h-4 text-[var(--status-review-icon)] shrink-0" />
             <span>
               {verifyMsg ??
                 "Please verify your email address. We sent a link to your inbox when you signed up."}
@@ -144,7 +193,7 @@ function DashboardContent() {
                   : "Couldn't send the email right now. Try again later."
               )
             }
-            className="rounded-xl border border-amber-300 bg-white px-3 py-1.5 text-xs font-semibold hover:bg-amber-100 transition-colors"
+            className="rounded-xl border border-[var(--status-review-border)] bg-[var(--surface-0)] px-3 py-1.5 text-xs font-semibold text-[var(--ink-primary)] hover:bg-[var(--surface-1)] transition-colors"
           >
             Resend email
           </button>
@@ -160,62 +209,132 @@ function DashboardContent() {
         </p>
       )}
 
-      {/* Genuine Firestore Metric Tiles */}
+      {/* Workspace Metrics + Quiet Editorial Intro */}
       {state === "loading" ? (
         <MetricTilesSkeleton />
       ) : (
-        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-          <DashboardMetricCard
-            label="Total inspections"
-            value={items.length}
-            sublabel={cursor ? "Loaded page" : "Total saved"}
-            icon={ShieldCheck}
-            variant="neutral"
-            testId="tile-inspections"
-          />
-          <DashboardMetricCard
-            label="Completed"
-            value={completed}
-            sublabel="Analyses finished"
-            icon={CheckCircle2}
-            variant="safe"
-            testId="tile-completed"
-          />
-          <DashboardMetricCard
-            label="Needs attention"
-            value={attention}
-            sublabel="Cautions or flags"
-            icon={AlertTriangle}
-            variant={attention > 0 ? "caution" : "neutral"}
-            testId="tile-need-attention"
-          />
-          <DashboardMetricCard
-            label="In progress"
-            value={inProgress}
-            sublabel="Queued or running"
-            icon={RotateCw}
-            variant={inProgress > 0 ? "brand" : "neutral"}
-            testId="tile-in-progress"
-          />
+        <div className="grid gap-4 lg:grid-cols-[1.35fr_1fr] items-stretch">
+          <div className="grid grid-cols-2 gap-3.5 sm:gap-4">
+            <DashboardMetricCard
+              label="Total inspections"
+              value={items.length}
+              sublabel={cursor ? "Loaded page" : "Saved reports"}
+              icon={ShieldCheck}
+              variant="neutral"
+              testId="tile-inspections"
+            />
+            <DashboardMetricCard
+              label="Completed"
+              value={completed}
+              sublabel="Reports ready"
+              icon={CheckCircle2}
+              variant="safe"
+              testId="tile-completed"
+            />
+            <DashboardMetricCard
+              label="Needs attention"
+              value={attention}
+              sublabel="Caution or flags"
+              icon={AlertTriangle}
+              variant={attention > 0 ? "caution" : "neutral"}
+              testId="tile-need-attention"
+            />
+            <DashboardMetricCard
+              label="In progress"
+              value={inProgress}
+              sublabel="Active checks"
+              icon={RotateCw}
+              variant={inProgress > 0 ? "brand" : "neutral"}
+              testId="tile-in-progress"
+            />
+          </div>
+
+          <div className="rounded-2xl border border-[var(--border-light)] bg-[var(--surface-0)] overflow-hidden flex flex-col sm:flex-row items-stretch">
+            <div className="p-5 flex-1 flex flex-col justify-between gap-3">
+              <div className="space-y-1.5">
+                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--brand-primary)]">
+                  <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Before you reply or pay</span>
+                </span>
+                <h2 className="text-base font-semibold tracking-tight text-[var(--ink-primary)]">
+                  Check an internship link or recruiter message
+                </h2>
+                <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
+                  Internyra checks official company domains, listing consistency, and warning signs across public web sources—separating confirmed facts from unverified claims.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                <Link
+                  href="/app/verify"
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--brand-primary)] hover:underline"
+                >
+                  <span>Start an inspection</span>
+                  <ChevronRight className="w-3.5 h-3.5" />
+                </Link>
+              </div>
+            </div>
+            <div className="hidden sm:block w-36 lg:w-40 shrink-0 border-l border-[var(--border-subtle)] bg-[var(--surface-1)] relative overflow-hidden">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/images/core/workspace-editorial.webp"
+                alt="Minimal desk magnifying lens and structured research folio"
+                className="w-full h-full object-cover"
+              />
+            </div>
+          </div>
         </div>
       )}
 
-      {/* Recent Inspections List / Table */}
+      {/* Inspection History */}
       <section aria-labelledby="history-title" className="space-y-4">
-        <div className="flex items-center justify-between border-b border-[var(--border-subtle)] pb-2.5">
-          <div className="flex items-center gap-2">
-            <h2 id="history-title" className="text-sm sm:text-base font-bold text-[var(--ink-primary)]">
-              Recent inspections
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[var(--border-subtle)] pb-3">
+          <div className="flex items-center gap-2.5">
+            <h2 id="history-title" className="text-base font-semibold text-[var(--ink-primary)]">
+              Inspection history
             </h2>
-            {filter && (
-              <span className="text-xs font-mono text-[var(--ink-muted)]">
-                matching &ldquo;{filter}&rdquo;
-              </span>
-            )}
+            <span className="text-xs font-medium text-[var(--ink-muted)] tabular-nums">
+              {shown.length} {shown.length === 1 ? "report" : "reports"}
+            </span>
           </div>
-          <span className="text-xs font-mono text-[var(--ink-muted)]">
-            {shown.length} {shown.length === 1 ? "record" : "records"}
-          </span>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative flex-1 sm:flex-initial min-w-[180px]">
+              <Search className="w-3.5 h-3.5 text-[var(--ink-muted)] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="search"
+                value={localSearch ?? q}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setLocalSearch(val);
+                  if (!val && q) router.replace("/app");
+                }}
+                placeholder="Filter reports..."
+                aria-label="Filter inspections"
+                className="w-full sm:w-48 rounded-xl border border-[var(--border-light)] bg-[var(--surface-0)] py-1.5 pl-8 pr-2.5 text-xs text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:border-[var(--brand-primary)] focus:outline-none"
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Filter by status">
+              {filterChips.map((chip) => {
+                const active = statusFilter === chip.id;
+                return (
+                  <button
+                    key={chip.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setStatusFilter(chip.id)}
+                    className={`rounded-lg px-2.5 py-1 text-xs font-medium transition-colors ${
+                      active
+                        ? "bg-[var(--surface-accent)] text-[var(--brand-secondary)] font-semibold"
+                        : "text-[var(--ink-secondary)] hover:bg-[var(--surface-2)] hover:text-[var(--ink-primary)]"
+                    }`}
+                  >
+                    {chip.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
         </div>
 
         {state === "loading" ? (
@@ -225,45 +344,91 @@ function DashboardContent() {
           </div>
         ) : shown.length === 0 && state === "ready" ? (
           <EmptyState
-            title={filter ? "No inspections match your search" : "No inspections yet"}
-            description={
-              filter
-                ? "Try a different search term or clear your search."
-                : "Submit an internship link or recruiter message to run verification. Your report will appear here."
+            imageSrc={activeQuery || statusFilter !== "all" ? undefined : "/images/core/empty-state-lens.webp"}
+            imageAlt={activeQuery || statusFilter !== "all" ? undefined : "Optical glass inspection lens"}
+            title={
+              activeQuery || statusFilter !== "all"
+                ? "No matching inspections"
+                : "No inspections yet"
             }
-            actionHref="/app/verify"
-            actionLabel="Start your first check"
+            description={
+              activeQuery || statusFilter !== "all"
+                ? "Try clearing your filter or searching for another company or URL."
+                : "Submit an internship link or recruiter message to run an evidence-backed verification check. Your private reports will appear here."
+            }
+            actionHref={activeQuery || statusFilter !== "all" ? undefined : "/app/verify"}
+            actionLabel={activeQuery || statusFilter !== "all" ? "Reset filters" : "Start your first check"}
+            onAction={
+              activeQuery || statusFilter !== "all"
+                ? () => {
+                    setStatusFilter("all");
+                    setLocalSearch("");
+                    if (q) router.replace("/app");
+                  }
+                : undefined
+            }
             testId="empty-state"
           />
         ) : (
-          <div className="space-y-3">
+          <div className="rounded-2xl border border-[var(--border-light)] bg-[var(--surface-0)] divide-y divide-[var(--border-subtle)] overflow-hidden">
             {shown.map((i) => {
               const displayTitle = titleOf(i);
               const displaySub = subtitleOf(i);
+              const sourceCount = i.research?.sources?.length ?? 0;
+
               return (
                 <Link
                   key={i.id}
                   href={`/app/reports/${encodeURIComponent(i.id)}`}
-                  className="group flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 rounded-2xl border border-[var(--border-light)] bg-[var(--surface-0)] p-4 sm:p-5 shadow-xs transition-all hover:bg-[var(--surface-1)] hover:shadow-sm hover:border-[var(--brand-primary)]/30"
+                  className="group flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 sm:px-6 py-4 transition-colors hover:bg-[var(--surface-1)]"
                   data-testid="inspection-row"
                 >
                   <div className="min-w-0 flex-1 space-y-1">
                     <div className="flex items-center gap-2.5">
-                      <span className="grid place-items-center w-7 h-7 rounded-lg bg-[var(--surface-2)] text-[var(--ink-secondary)] group-hover:bg-[var(--surface-accent)] group-hover:text-[var(--brand-primary)] transition-colors shrink-0">
-                        <FileText className="w-3.5 h-3.5" />
+                      <span className="grid place-items-center w-8 h-8 rounded-xl bg-[var(--surface-2)] text-[var(--ink-secondary)] group-hover:bg-[var(--surface-accent)] group-hover:text-[var(--brand-primary)] transition-colors shrink-0">
+                        {i.inputType === "link" ? (
+                          <Globe className="w-4 h-4" />
+                        ) : (
+                          <MessageSquare className="w-4 h-4" />
+                        )}
                       </span>
-                      <p className="truncate text-sm sm:text-base font-bold text-[var(--ink-primary)]">
-                        {displayTitle}
-                      </p>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm sm:text-base font-semibold text-[var(--ink-primary)] group-hover:text-[var(--brand-primary)] transition-colors">
+                          {displayTitle}
+                        </p>
+                      </div>
                     </div>
-                    <p className="text-xs text-[var(--ink-muted)] font-mono pl-9 truncate">
-                      {i.inputType === "link" ? "URL Target" : "Recruiter Message"} · {formatDate(i.createdAt)} · {displaySub}
-                      {i.research?.sources ? ` · ${i.research.sources.length} source(s)` : ""}
-                      {i.fromCache ? " · Cached" : ""}
+
+                    <p className="text-xs sm:text-sm text-[var(--ink-secondary)] line-clamp-1 pl-10.5">
+                      {displaySub}
                     </p>
+
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pl-10.5 text-xs text-[var(--ink-muted)]">
+                      <span>{i.inputType === "link" ? "URL inspection" : "Message inspection"}</span>
+                      <span>·</span>
+                      <span>{formatDate(i.createdAt)}</span>
+                      {sourceCount > 0 && (
+                        <>
+                          <span>·</span>
+                          <span className="inline-flex items-center gap-1 tabular-nums">
+                            <FileText className="w-3 h-3" aria-hidden="true" />
+                            {sourceCount} {sourceCount === 1 ? "source" : "sources"}
+                          </span>
+                        </>
+                      )}
+                      {i.fromCache && (
+                        <>
+                          <span>·</span>
+                          <span className="inline-flex items-center gap-1 text-[var(--brand-primary)] font-medium">
+                            <Database className="w-3 h-3" aria-hidden="true" />
+                            Reused verified cache
+                          </span>
+                        </>
+                      )}
+                    </div>
                   </div>
 
-                  <div className="flex items-center justify-between sm:justify-end gap-3 pl-9 sm:pl-0 shrink-0">
+                  <div className="flex items-center justify-between sm:justify-end gap-3 pl-10.5 sm:pl-0 shrink-0">
                     <StatusBadge
                       researchStatus={i.research?.status}
                       inspectionStatus={i.status}
@@ -288,34 +453,27 @@ function DashboardContent() {
               }}
               className="rounded-xl border border-[var(--border-light)] bg-[var(--surface-0)] px-4 py-2 text-xs font-semibold text-[var(--ink-primary)] hover:bg-[var(--surface-1)] disabled:opacity-50 transition-colors"
             >
-              {more ? "Loading more records…" : "Load more inspections"}
+              {more ? "Loading more reports…" : "Load more inspections"}
             </button>
           </div>
         )}
       </section>
 
-      {/* Supporting Section: Verification Guidelines & Safety Protocol */}
-      <section className="grid sm:grid-cols-2 gap-4 pt-4 border-t border-[var(--border-subtle)]">
-        <div className="rounded-2xl border border-[var(--border-light)] bg-[var(--surface-0)] p-5 space-y-2">
-          <div className="flex items-center gap-2 text-xs font-bold font-mono uppercase tracking-wider text-[var(--ink-primary)]">
-            <Sparkles className="w-3.5 h-3.5 text-[var(--brand-primary)]" />
-            <span>Inspection Guidance</span>
-          </div>
-          <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
-            Checks verify corporate domains, recruiter corroboration, and fee requests against public registries. Never share banking credentials, OTPs, or pay advance training fees.
+      {/* Privacy & Safety Footnote */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-0)] px-5 py-4 text-xs text-[var(--ink-secondary)]">
+        <div className="flex items-start sm:items-center gap-2.5">
+          <Lock className="w-4 h-4 text-[var(--status-verified-icon)] shrink-0 mt-0.5 sm:mt-0" />
+          <p className="leading-relaxed">
+            Raw recruiter messages are discarded immediately once processed. Never share banking details, OTPs, or upfront fees.
           </p>
         </div>
-
-        <div className="rounded-2xl border border-[var(--border-light)] bg-[var(--surface-0)] p-5 space-y-2">
-          <div className="flex items-center gap-2 text-xs font-bold font-mono uppercase tracking-wider text-[var(--ink-primary)]">
-            <HelpCircle className="w-3.5 h-3.5 text-emerald-600" />
-            <span>Privacy Guarantee</span>
-          </div>
-          <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
-            Submitted messages are analyzed locally and discarded after processing. Only necessary domain and risk evidence are retained in your private account.
-          </p>
-        </div>
-      </section>
+        <Link
+          href="/app/settings"
+          className="text-xs font-semibold text-[var(--brand-primary)] hover:underline shrink-0"
+        >
+          Privacy &amp; settings
+        </Link>
+      </div>
     </div>
   );
 }

@@ -19,7 +19,7 @@ export function InstallCard() {
       ) : canInstall ? (
         <>
           <p className="mt-2 text-sm text-[var(--ink-secondary)]">Add Internyra to your home screen or desktop for quicker access.</p>
-          <button type="button" onClick={() => void promptInstall()} className="mt-3 inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-[var(--ink-primary)] px-4 text-sm font-semibold text-white"><Download className="h-4 w-4" aria-hidden="true" />Install Internyra</button>
+          <button type="button" onClick={() => void promptInstall()} className="mt-3 inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-[var(--brand-primary)] hover:bg-[var(--brand-secondary)] px-4 text-sm font-semibold text-white transition-colors"><Download className="h-4 w-4" aria-hidden="true" />Install Internyra</button>
         </>
       ) : env.ios ? (
         <p className="mt-2 text-sm text-[var(--ink-secondary)]">In Safari, tap <Share className="inline h-3.5 w-3.5" aria-label="Share" /> Share, then <strong>Add to Home Screen</strong>.</p>

@@ -74,7 +74,7 @@ export function AuthForm({ onSuccess, initialMode = "signup", submitLabel, onCan
           <div className="relative">
             <Mail className="absolute left-3 top-2.5 h-4 w-4 text-[var(--ink-muted)]" aria-hidden="true" />
             <input id={`${uid}-email`} type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@college.edu"
-              className="w-full rounded-lg border border-[var(--border-light)] bg-white py-2 pl-9 pr-3 text-sm text-[var(--ink-primary)] focus:border-[var(--brand-primary)] focus:outline-none" />
+              className="w-full rounded-xl border border-[var(--border-light)] bg-[var(--surface-1)] py-2 pl-9 pr-3 text-sm text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:border-[var(--brand-primary)] focus:outline-none" />
           </div>
         </div>
         <div className="space-y-1">
@@ -82,10 +82,10 @@ export function AuthForm({ onSuccess, initialMode = "signup", submitLabel, onCan
           <div className="relative">
             <KeyRound className="absolute left-3 top-2.5 h-4 w-4 text-[var(--ink-muted)]" aria-hidden="true" />
             <input id={`${uid}-password`} type="password" required minLength={6} autoComplete={mode === "signup" ? "new-password" : "current-password"} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="At least 6 characters"
-              className="w-full rounded-lg border border-[var(--border-light)] bg-white py-2 pl-9 pr-3 text-sm text-[var(--ink-primary)] focus:border-[var(--brand-primary)] focus:outline-none" />
+              className="w-full rounded-xl border border-[var(--border-light)] bg-[var(--surface-1)] py-2 pl-9 pr-3 text-sm text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:border-[var(--brand-primary)] focus:outline-none" />
           </div>
         </div>
-        <button type="submit" disabled={busy} className="flex w-full items-center justify-center gap-2 rounded-lg bg-[var(--ink-primary)] py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[var(--brand-primary)] disabled:opacity-50">
+        <button type="submit" disabled={busy} className="flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--brand-primary)] py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[var(--brand-secondary)] disabled:opacity-50">
           {busy && <RotateCw className="h-4 w-4 animate-spin" aria-hidden="true" />}
           <span>{mode === "signup" ? labels.signup : labels.login}</span>
         </button>
@@ -93,11 +93,11 @@ export function AuthForm({ onSuccess, initialMode = "signup", submitLabel, onCan
 
       <div className="relative flex items-center py-1" aria-hidden="true">
         <div className="flex-grow border-t border-[var(--border-subtle)]" />
-        <span className="mx-3 text-[11px] uppercase text-[var(--ink-muted)]">or</span>
+        <span className="mx-3 text-xs text-[var(--ink-muted)]">or</span>
         <div className="flex-grow border-t border-[var(--border-subtle)]" />
       </div>
 
-      <button type="button" onClick={google} disabled={busy} className="flex w-full items-center justify-center gap-2 rounded-lg border border-[var(--border-light)] bg-white py-2 text-sm font-semibold text-[var(--ink-primary)] shadow-xs transition-colors hover:bg-[var(--surface-1)] disabled:opacity-50">
+      <button type="button" onClick={google} disabled={busy} className="flex w-full items-center justify-center gap-2 rounded-xl border border-[var(--border-light)] bg-[var(--surface-0)] py-2 text-sm font-semibold text-[var(--ink-primary)] shadow-2xs transition-colors hover:bg-[var(--surface-1)] disabled:opacity-50">
         <svg className="h-4 w-4" viewBox="0 0 24 24" aria-hidden="true">
           <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
           <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />

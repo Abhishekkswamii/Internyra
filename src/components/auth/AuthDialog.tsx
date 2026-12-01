@@ -17,6 +17,7 @@ import {
   X,
 } from "lucide-react";
 import { Logo } from "@/components/brand/Logo";
+import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { useAuth } from "@/lib/firebase/auth-context";
 import { useApi, type Inspection } from "@/lib/inspections-client";
 import { claimPendingInspections } from "@/lib/auth/claim-pending";
@@ -258,7 +259,7 @@ export function AuthDialog({
       ref={dialogRef}
       id={pendingInspection ? "guest-preview" : undefined}
       data-testid={pendingInspection ? "locked-shell" : undefined}
-      className="relative z-10 w-full max-w-[440px] my-auto rounded-2xl border border-[var(--border-light)] bg-white p-5 sm:p-7 shadow-2xl space-y-4 max-h-[calc(100dvh-3rem)] overflow-y-auto"
+      className="relative z-10 w-full max-w-[440px] my-auto rounded-2xl border border-[var(--border-light)] bg-[var(--surface-0)] p-5 sm:p-7 shadow-2xl space-y-4 max-h-[calc(100dvh-3rem)] overflow-y-auto"
       onClick={(e) => e.stopPropagation()}
     >
       {/* Top Header Row with Logo and Close */}
@@ -288,19 +289,19 @@ export function AuthDialog({
             </div>
             <div className="min-w-0 flex-1">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-[var(--brand-secondary)]">
+                <span className="text-[11px] font-semibold text-[var(--brand-primary)]">
                   Inspection saved
                 </span>
                 {targetLabel && (
                   <span
-                    className="text-[10px] font-mono text-[var(--ink-muted)] truncate max-w-[140px]"
+                    className="text-[11px] font-mono text-[var(--ink-muted)] truncate max-w-[140px]"
                     title={targetLabel}
                   >
                     {targetLabel}
                   </span>
                 )}
               </div>
-              <h3 className="text-sm font-bold text-[var(--ink-primary)] mt-0.5">
+              <h3 className="text-sm font-semibold text-[var(--ink-primary)] mt-0.5">
                 Unlock your investigation
               </h3>
               <p className="text-xs text-[var(--ink-secondary)] leading-relaxed mt-0.5">
@@ -311,14 +312,14 @@ export function AuthDialog({
 
           {/* Locked Sections Badge Preview */}
           <div className="pt-2 border-t border-[var(--brand-primary)]/15">
-            <p className="text-[10px] font-mono uppercase font-bold text-[var(--ink-muted)] mb-1.5">
-              Sections prepared for analysis:
+            <p className="text-[11px] font-medium text-[var(--ink-muted)] mb-1.5">
+              Sections prepared for analysis
             </p>
             <div className="flex flex-wrap gap-1.5">
               {SECTIONS.map((sec) => (
                 <span
                   key={sec}
-                  className="inline-flex items-center gap-1 rounded bg-white px-2 py-0.5 text-[10px] font-mono font-semibold text-[var(--ink-secondary)] border border-[var(--border-light)]"
+                  className="inline-flex items-center gap-1 rounded-md bg-[var(--surface-0)] px-2 py-0.5 text-[11px] font-medium text-[var(--ink-secondary)] border border-[var(--border-light)]"
                 >
                   <Lock className="w-2.5 h-2.5 text-[var(--ink-muted)]" />
                   {sec}
@@ -419,7 +420,7 @@ export function AuthDialog({
           className="space-y-4 rounded-xl border border-[var(--border-light)] bg-[var(--surface-1)] p-4 text-center"
           data-testid="reset-sent"
         >
-          <div className="mx-auto grid place-items-center w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-600">
+          <div className="mx-auto grid place-items-center w-10 h-10 rounded-xl bg-[var(--status-verified-bg)] border border-[var(--status-verified-border)] text-[var(--status-verified-text)]">
             <MailCheck className="h-5 w-5" aria-hidden="true" />
           </div>
           <p className="text-xs leading-relaxed text-[var(--ink-secondary)]">
@@ -452,7 +453,7 @@ export function AuthDialog({
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="you@college.edu"
-                className="w-full rounded-xl border border-[var(--border-light)] bg-white py-2.5 pl-9 pr-3 text-xs sm:text-sm text-[var(--ink-primary)] focus:border-[var(--brand-primary)] focus:outline-none"
+                className="w-full rounded-xl border border-[var(--border-light)] bg-[var(--surface-1)] py-2.5 pl-9 pr-3 text-xs sm:text-sm text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:border-[var(--brand-primary)] focus:outline-none"
               />
             </div>
           </div>
@@ -483,18 +484,19 @@ export function AuthDialog({
             type="button"
             onClick={handleGoogle}
             disabled={busy || !configured}
-            className="flex h-11 w-full items-center justify-center gap-2.5 rounded-xl border border-[var(--border-light)] bg-[var(--surface-0)] text-xs sm:text-sm font-semibold text-[var(--ink-primary)] shadow-xs transition-colors hover:bg-[var(--surface-1)] disabled:opacity-50"
+            className="flex h-11 w-full items-center justify-center gap-2.5 rounded-xl border border-[var(--border-light)] bg-[var(--surface-0)] text-xs sm:text-sm font-semibold text-[var(--ink-primary)] shadow-2xs transition-colors hover:bg-[var(--surface-1)] disabled:opacity-50"
           >
             <GoogleMark />
             <span>Continue with Google</span>
           </button>
 
           {/* Divider */}
-          <div className="relative flex items-center justify-center" aria-hidden="true">
-            <div className="w-full border-t border-[var(--border-subtle)]" />
-            <span className="bg-[var(--surface-0)] px-3 text-[10px] font-mono uppercase tracking-wider text-[var(--ink-muted)]">
+          <div className="flex items-center gap-3" aria-hidden="true">
+            <div className="h-px flex-1 bg-[var(--border-subtle)]" />
+            <span className="shrink-0 text-xs text-[var(--ink-muted)]">
               or continue with email
             </span>
+            <div className="h-px flex-1 bg-[var(--border-subtle)]" />
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-3.5" noValidate>
@@ -513,7 +515,7 @@ export function AuthDialog({
                     onChange={(e) => setName(e.target.value)}
                     maxLength={80}
                     placeholder="Your full name"
-                    className="w-full rounded-xl border border-[var(--border-light)] bg-white py-2.5 pl-9 pr-3 text-xs sm:text-sm text-[var(--ink-primary)] focus:border-[var(--brand-primary)] focus:outline-none"
+                    className="w-full rounded-xl border border-[var(--border-light)] bg-[var(--surface-1)] py-2.5 pl-9 pr-3 text-xs sm:text-sm text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:border-[var(--brand-primary)] focus:outline-none"
                   />
                 </div>
               </div>
@@ -532,7 +534,7 @@ export function AuthDialog({
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="you@college.edu"
-                  className="w-full rounded-xl border border-[var(--border-light)] bg-white py-2.5 pl-9 pr-3 text-xs sm:text-sm text-[var(--ink-primary)] focus:border-[var(--brand-primary)] focus:outline-none"
+                  className="w-full rounded-xl border border-[var(--border-light)] bg-[var(--surface-1)] py-2.5 pl-9 pr-3 text-xs sm:text-sm text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:border-[var(--brand-primary)] focus:outline-none"
                 />
               </div>
             </div>
@@ -564,7 +566,7 @@ export function AuthDialog({
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder={mode === "signup" ? "Create a password" : "Your password"}
-                  className="w-full rounded-xl border border-[var(--border-light)] bg-white py-2.5 pl-9 pr-10 text-xs sm:text-sm text-[var(--ink-primary)] focus:border-[var(--brand-primary)] focus:outline-none"
+                  className="w-full rounded-xl border border-[var(--border-light)] bg-[var(--surface-1)] py-2.5 pl-9 pr-10 text-xs sm:text-sm text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:border-[var(--brand-primary)] focus:outline-none"
                 />
                 {!pendingInspection && (
                   <button
@@ -580,15 +582,15 @@ export function AuthDialog({
               </div>
 
               {mode === "signup" && !pendingInspection && (
-                <ul className="mt-1.5 grid gap-1 text-[11px] font-mono" aria-label="Password requirements">
+                <ul className="mt-1.5 grid gap-1 text-xs" aria-label="Password requirements">
                   {checks.map((c) => (
                     <li
                       key={c.label}
                       className={`flex items-center gap-1.5 ${
-                        c.ok ? "text-emerald-700 font-semibold" : "text-[var(--ink-muted)]"
+                        c.ok ? "text-[var(--status-verified-text)] font-medium" : "text-[var(--ink-muted)]"
                       }`}
                     >
-                      <Check className={`h-3 w-3 ${c.ok ? "text-emerald-600" : "opacity-30"}`} aria-hidden="true" />
+                      <Check className={`h-3 w-3 ${c.ok ? "text-[var(--status-verified-icon)]" : "opacity-30"}`} aria-hidden="true" />
                       <span>{c.label}</span>
                     </li>
                   ))}
@@ -610,7 +612,7 @@ export function AuthDialog({
                     value={confirm}
                     onChange={(e) => setConfirm(e.target.value)}
                     placeholder="Repeat password"
-                    className="w-full rounded-xl border border-[var(--border-light)] bg-white py-2.5 pl-9 pr-3 text-xs sm:text-sm text-[var(--ink-primary)] focus:border-[var(--brand-primary)] focus:outline-none"
+                    className="w-full rounded-xl border border-[var(--border-light)] bg-[var(--surface-1)] py-2.5 pl-9 pr-3 text-xs sm:text-sm text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:border-[var(--brand-primary)] focus:outline-none"
                   />
                 </div>
               </div>
@@ -686,7 +688,7 @@ export function AuthDialog({
     return (
       <div className="grid min-h-screen bg-[var(--canvas)] lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         {/* Brand side (desktop only) */}
-        <div className="relative hidden overflow-hidden bg-[var(--ink-primary)] text-white lg:sticky lg:top-0 lg:block lg:h-screen">
+        <div className="relative hidden overflow-hidden bg-[#0b1220] text-white lg:sticky lg:top-0 lg:block lg:h-screen">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={IMAGES.desk.src}
@@ -697,7 +699,7 @@ export function AuthDialog({
             alt={IMAGES.desk.alt}
             className="absolute inset-0 h-full w-full object-cover opacity-55"
           />
-          <div className="absolute inset-0 bg-gradient-to-t from-[var(--ink-primary)] via-[var(--ink-primary)]/55 to-[var(--ink-primary)]/20" />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#0b1220] via-[#0b1220]/60 to-[#0b1220]/20" />
           <div className="relative flex h-full flex-col justify-between p-12 xl:p-16">
             <Logo variant="full" size="md" theme="dark" />
             <div className="max-w-md">
@@ -713,13 +715,14 @@ export function AuthDialog({
 
         {/* Form side (comes first on phones) */}
         <div className="flex flex-col justify-center items-center px-4 py-8 sm:px-8">
-          <div className="w-full max-w-[440px] mb-4">
+          <div className="w-full max-w-[440px] mb-4 flex items-center justify-between gap-2">
             <Link
               href="/"
-              className="inline-flex items-center gap-1.5 text-xs font-mono font-semibold text-[var(--ink-secondary)] hover:text-[var(--brand-primary)] transition-colors"
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--ink-secondary)] hover:text-[var(--brand-primary)] transition-colors"
             >
               ← Back to site
             </Link>
+            <ThemeToggle compact />
           </div>
           {dialogContent}
         </div>

@@ -102,8 +102,8 @@ export function ConfirmDialog({
             onClick={onConfirm}
             className={`px-4 py-2 rounded-xl text-xs font-semibold text-white shadow-xs disabled:opacity-50 transition-colors ${
               isDestructive
-                ? "bg-[var(--status-risk-text)] hover:bg-rose-700"
-                : "bg-[var(--ink-primary)] hover:bg-[var(--brand-primary)]"
+                ? "bg-[var(--status-risk-text)] hover:opacity-90"
+                : "bg-[var(--brand-primary)] hover:bg-[var(--brand-secondary)]"
             }`}
           >
             {busy ? "Processing…" : confirmLabel}

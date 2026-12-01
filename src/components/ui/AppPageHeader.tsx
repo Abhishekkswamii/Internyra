@@ -22,11 +22,11 @@ export function AppPageHeader({
   eyebrow,
 }: AppPageHeaderProps) {
   return (
-    <header className="space-y-3 pb-6 border-b border-[var(--border-subtle)]">
+    <header className="space-y-2.5 pb-5 border-b border-[var(--border-subtle)]">
       {backHref && (
         <Link
           href={backHref}
-          className="inline-flex items-center gap-1.5 text-xs font-mono font-semibold text-[var(--ink-secondary)] hover:text-[var(--brand-primary)] transition-colors"
+          className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--ink-secondary)] hover:text-[var(--brand-primary)] transition-colors"
         >
           <ChevronLeft className="w-3.5 h-3.5" aria-hidden="true" />
           <span>{backLabel}</span>
@@ -36,12 +36,12 @@ export function AppPageHeader({
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div className="space-y-1 min-w-0">
           {eyebrow && (
-            <p className="text-[11px] font-mono font-bold uppercase tracking-wider text-[var(--ink-muted)]">
+            <p className="text-xs font-medium text-[var(--ink-muted)]">
               {eyebrow}
             </p>
           )}
-          <div className="flex flex-wrap items-center gap-3">
-            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[var(--ink-primary)]">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-[var(--ink-primary)]">
               {title}
             </h1>
             {badge}

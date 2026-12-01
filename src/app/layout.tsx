@@ -4,6 +4,7 @@ import Script from "next/script";
 import "./globals.css";
 import { ServiceWorkerRegistrar } from "@/components/ServiceWorkerRegistrar";
 import { AuthProvider } from "@/lib/firebase/auth-context";
+import { ThemeProvider } from "@/components/theme/ThemeProvider";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -60,10 +61,14 @@ export default function RootLayout({
       className={`${geistSans.variable} ${geistMono.variable} ${serif.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col bg-[var(--canvas)] text-[var(--ink-secondary)]">
-        <Script id="js-flag" strategy="beforeInteractive">{"document.documentElement.classList.add('js')"}</Script>
-        <AuthProvider>
-          {children}
-        </AuthProvider>
+        <Script id="js-flag" strategy="beforeInteractive">
+          {`document.documentElement.classList.add('js');(function(){try{if(location.pathname==='/'){return;}var p=localStorage.getItem('internyra-theme')||'light';var d=p==='dark'||(p==='system'&&window.matchMedia('(prefers-color-scheme: dark)').matches);if(d){document.documentElement.classList.add('dark');document.documentElement.style.colorScheme='dark';}else{document.documentElement.classList.add('light');document.documentElement.style.colorScheme='light';}}catch(e){}})();`}
+        </Script>
+        <ThemeProvider>
+          <AuthProvider>
+            {children}
+          </AuthProvider>
+        </ThemeProvider>
         <ServiceWorkerRegistrar />
       </body>
     </html>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import {
   Building2,
   Briefcase,
@@ -17,24 +17,51 @@ import {
   RotateCw,
   ArrowRight,
   Lock,
+  ListChecks,
 } from "lucide-react";
 import { STATUS_LABEL, type ResearchReport, type ResearchSource, type ResearchStatus } from "@/lib/research/types";
 import type { InspectionRecord } from "@/lib/store/types";
+import { buildFivePointSummary, type ExecutivePoint } from "./executive-summary";
 
 const BANNER_META: Record<ResearchStatus, string> = {
-  suspicious_indicators_found: "border-[var(--status-risk-border)] bg-[var(--status-risk-bg)] text-[var(--status-risk-text)]",
-  needs_caution: "border-[var(--status-caution-border)] bg-[var(--status-caution-bg)] text-[var(--status-caution-text)]",
-  insufficient_evidence: "border-[var(--border-medium)] bg-[var(--surface-1)] text-[var(--ink-primary)]",
-  no_major_red_flags_found: "border-[var(--status-safe-border)] bg-[var(--status-safe-bg)] text-[var(--status-safe-text)]",
+  suspicious_indicators_found: "border-[var(--status-risk-border)] bg-[var(--status-risk-bg)]",
+  needs_caution: "border-[var(--status-caution-border)] bg-[var(--status-caution-bg)]",
+  insufficient_evidence: "border-[var(--border-light)] bg-[var(--surface-0)]",
+  no_major_red_flags_found: "border-[var(--status-safe-border)] bg-[var(--status-safe-bg)]",
+};
+
+const STATUS_PILL: Record<ResearchStatus, string> = {
+  suspicious_indicators_found: "bg-[var(--status-risk-bg)] text-[var(--status-risk-text)] border-[var(--status-risk-border)]",
+  needs_caution: "bg-[var(--status-caution-bg)] text-[var(--status-caution-text)] border-[var(--status-caution-border)]",
+  insufficient_evidence: "bg-[var(--status-neutral-bg)] text-[var(--status-neutral-text)] border-[var(--status-neutral-border)]",
+  no_major_red_flags_found: "bg-[var(--status-safe-bg)] text-[var(--status-safe-text)] border-[var(--status-safe-border)]",
 };
 
 const REPORT_STATE_META: Record<string, { label: string; style: string }> = {
-  completed: { label: "Completed", style: "bg-emerald-50 text-emerald-800 border-emerald-200" },
-  partial: { label: "Partial coverage", style: "bg-amber-50 text-amber-800 border-amber-200" },
-  needs_review: { label: "Needs caution review", style: "bg-rose-50 text-rose-800 border-rose-200" },
-  source_unavailable: { label: "Target source unavailable", style: "bg-amber-50 text-amber-800 border-amber-200" },
-  validation_failed: { label: "Validation failed", style: "bg-rose-50 text-rose-800 border-rose-200" },
-  provider_unavailable: { label: "Provider unavailable", style: "bg-rose-50 text-rose-800 border-rose-200" },
+  completed: {
+    label: "Completed",
+    style: "bg-[var(--status-safe-bg)] text-[var(--status-safe-text)] border-[var(--status-safe-border)]",
+  },
+  partial: {
+    label: "Partial coverage",
+    style: "bg-[var(--status-review-bg)] text-[var(--status-review-text)] border-[var(--status-review-border)]",
+  },
+  needs_review: {
+    label: "Needs caution review",
+    style: "bg-[var(--status-risk-bg)] text-[var(--status-risk-text)] border-[var(--status-risk-border)]",
+  },
+  source_unavailable: {
+    label: "Target source unavailable",
+    style: "bg-[var(--status-caution-bg)] text-[var(--status-caution-text)] border-[var(--status-caution-border)]",
+  },
+  validation_failed: {
+    label: "Validation failed",
+    style: "bg-[var(--status-risk-bg)] text-[var(--status-risk-text)] border-[var(--status-risk-border)]",
+  },
+  provider_unavailable: {
+    label: "Provider unavailable",
+    style: "bg-[var(--status-risk-bg)] text-[var(--status-risk-text)] border-[var(--status-risk-border)]",
+  },
 };
 
 const SEV_META = {
@@ -44,10 +71,29 @@ const SEV_META = {
 } as const;
 
 const TIER_META: Record<number, { label: string; badge: string }> = {
-  1: { label: "Tier 1 · Official / Primary", badge: "bg-emerald-50 text-emerald-800 border-emerald-200" },
-  2: { label: "Tier 2 · Directory / Academic", badge: "bg-sky-50 text-sky-800 border-sky-200" },
-  3: { label: "Tier 3 · Community / Anecdotal", badge: "bg-amber-50 text-amber-800 border-amber-200" },
-  4: { label: "Tier 4 · Submitted / Unverified", badge: "bg-slate-100 text-slate-700 border-slate-200" },
+  1: {
+    label: "Tier 1 · Official / Primary",
+    badge: "bg-[var(--status-safe-bg)] text-[var(--status-safe-text)] border-[var(--status-safe-border)]",
+  },
+  2: {
+    label: "Tier 2 · Directory / Academic",
+    badge: "bg-[var(--surface-accent)] text-[var(--brand-primary)] border-[var(--brand-primary)]/25",
+  },
+  3: {
+    label: "Tier 3 · Community / Anecdotal",
+    badge: "bg-[var(--status-review-bg)] text-[var(--status-review-text)] border-[var(--status-review-border)]",
+  },
+  4: {
+    label: "Tier 4 · Submitted / Unverified",
+    badge: "bg-[var(--status-neutral-bg)] text-[var(--status-neutral-text)] border-[var(--status-neutral-border)]",
+  },
+};
+
+const POINT_TONE: Record<ExecutivePoint["tone"], string> = {
+  neutral: "bg-[var(--surface-2)] text-[var(--ink-secondary)]",
+  positive: "bg-[var(--status-safe-bg)] text-[var(--status-safe-text)]",
+  caution: "bg-[var(--status-caution-bg)] text-[var(--status-caution-text)]",
+  risk: "bg-[var(--status-risk-bg)] text-[var(--status-risk-text)]",
 };
 
 type FindingTab = "facts" | "contradictions" | "risks" | "claims" | "inferences";
@@ -59,7 +105,10 @@ function formatAge(seconds?: number): string | null {
   return `${Math.floor(seconds / 3600)}h old`;
 }
 
-function sourceTitleUrl(srcMap: Map<string, ResearchSource>, fact: ResearchReport["facts"][number]): { url?: string; host: string } {
+function sourceTitleUrl(
+  srcMap: Map<string, ResearchSource>,
+  fact: ResearchReport["facts"][number]
+): { url?: string; host: string } {
   const matched =
     (fact.sourceId ? srcMap.get(fact.sourceId) : undefined) ??
     (fact.sourceUrl ? srcMap.get(fact.sourceUrl) : undefined);
@@ -77,22 +126,24 @@ export function ResearchPanel({
   inspection,
   onRefresh,
   refreshing,
+  mode = "student",
 }: {
   research: ResearchReport;
   inspection: Partial<InspectionRecord>;
   onRefresh?: () => void;
   refreshing?: boolean;
+  mode?: "student" | "admin";
 }) {
   const [findingTab, setFindingTab] = useState<FindingTab>(
     research.facts.length > 0
       ? "facts"
       : research.riskIndicators.length > 0
         ? "risks"
-        : (research.submittedClaims.length > 0 || (research.unverifiedClaims?.length ?? 0) > 0)
+        : research.submittedClaims.length > 0 || (research.unverifiedClaims?.length ?? 0) > 0
           ? "claims"
           : "inferences"
   );
-  const [coverageOpen, setCoverageOpen] = useState(false);
+  const [coverageOpen, setCoverageOpen] = useState(mode === "admin");
 
   const srcByKey = new Map<string, ResearchSource>();
   for (const s of research.sources) {
@@ -100,6 +151,7 @@ export function ResearchPanel({
     srcByKey.set(s.url, s);
   }
 
+  const fivePoints = useMemo(() => buildFivePointSummary(research), [research]);
   const stateBadge = REPORT_STATE_META[research.reportState ?? "completed"] ?? REPORT_STATE_META.completed;
   const ageText = formatAge(inspection.cacheAgeSeconds);
   const contradictions = research.contradictions ?? [];
@@ -112,7 +164,11 @@ export function ResearchPanel({
     { id: "facts", label: "Confirmed facts", count: research.facts.length },
     { id: "contradictions", label: "Contradictions", count: contradictions.length },
     { id: "risks", label: "Caution signals", count: research.riskIndicators.length },
-    { id: "claims", label: "Submitted & unverified claims", count: research.submittedClaims.length + unverifiedClaims.length + research.feeOrPaymentRequests.length },
+    {
+      id: "claims",
+      label: "Submitted & unverified claims",
+      count: research.submittedClaims.length + unverifiedClaims.length + research.feeOrPaymentRequests.length,
+    },
     { id: "inferences", label: "Inferences & unknowns", count: research.inferences.length + research.unknowns.length },
   ];
 
@@ -125,45 +181,46 @@ export function ResearchPanel({
 
   return (
     <div className="space-y-6" data-testid="research-panel">
-      {/* 1. Executive Summary Header */}
-      <section className={`rounded-2xl border p-5 sm:p-7 space-y-4 shadow-xs ${BANNER_META[research.status]}`}>
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="space-y-1.5 min-w-0">
+      {/* 1. Calm Executive Header */}
+      <section className={`rounded-2xl border p-5 sm:p-7 space-y-4 ${BANNER_META[research.status]}`}>
+        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+          <div className="space-y-2 min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-mono font-bold border ${stateBadge.style}`}>
+              <span
+                className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border ${STATUS_PILL[research.status]}`}
+                data-testid="research-status"
+              >
+                {STATUS_LABEL[research.status]}
+              </span>
+              <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium border ${stateBadge.style}`}>
                 {stateBadge.label}
               </span>
-              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-[var(--surface-0)]/80 text-[var(--ink-primary)] border border-[var(--border-light)]">
+              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-[var(--surface-0)] text-[var(--ink-secondary)] border border-[var(--border-light)]">
                 Confidence: {research.confidence}
               </span>
-              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-mono bg-[var(--surface-0)]/80 text-[var(--ink-secondary)] border border-[var(--border-light)]">
-                {research.webSearchUsed ? `Web search (${research.sources.length} sources)` : "Submitted content only"}
-              </span>
             </div>
-            <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--ink-primary)] break-words">
+
+            <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-[var(--ink-primary)] break-words">
               {primaryTitle}
-            </h2>
-            <p className="text-xs font-mono font-bold uppercase tracking-wider opacity-85" data-testid="research-status">
-              {STATUS_LABEL[research.status]}
-              {research.company.name ? ` · ${research.company.name}` : ""}
-            </p>
+            </h1>
+
+            {research.company.name && primaryTitle !== research.company.name && (
+              <p className="text-sm font-medium text-[var(--ink-secondary)]">
+                {research.company.name}
+              </p>
+            )}
           </div>
 
-          <div className="flex flex-col items-start sm:items-end gap-2">
-            <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono text-[var(--ink-secondary)]">
-              <span className="rounded-lg bg-[var(--surface-0)] px-2.5 py-1 border border-[var(--border-light)]">
-                {research.provider} / {research.model}
-              </span>
-              <span className="rounded-lg bg-[var(--surface-0)] px-2.5 py-1 border border-[var(--border-light)]">
-                {inspection.fromCache ? `Cached${ageText ? ` (${ageText})` : ""}` : "Fresh run"}
-              </span>
-            </div>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <span className="rounded-xl bg-[var(--surface-0)] px-3 py-1.5 text-xs font-medium text-[var(--ink-secondary)] border border-[var(--border-light)]">
+              {inspection.fromCache ? `Cached${ageText ? ` (${ageText})` : ""}` : "Fresh check"}
+            </span>
             {onRefresh && (
               <button
                 type="button"
                 onClick={onRefresh}
                 disabled={refreshing}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--surface-0)] border border-[var(--border-light)] px-3 py-1.5 text-xs font-semibold text-[var(--ink-primary)] hover:bg-[var(--surface-2)] disabled:opacity-50 transition-colors shadow-xs"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--brand-primary)] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[var(--brand-secondary)] disabled:opacity-50 transition-colors shadow-xs"
               >
                 <RotateCw className={`w-3.5 h-3.5 ${refreshing ? "animate-spin" : ""}`} />
                 <span>{refreshing ? "Running fresh search…" : "Run fresh search"}</span>
@@ -172,22 +229,24 @@ export function ResearchPanel({
           </div>
         </div>
 
-        <p className="text-sm sm:text-base leading-relaxed text-[var(--ink-primary)] font-medium">
+        <p className="text-sm sm:text-base leading-relaxed text-[var(--ink-primary)]">
           {research.summary}
         </p>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-black/10 text-[11px] font-mono opacity-85">
-          <span>Signal-based research summary from bounded public-web sources — not an official endorsement or guarantee.</span>
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-[var(--border-subtle)] text-xs text-[var(--ink-secondary)]">
+          <span>
+            Evidence-linked research from {research.webSearchUsed ? `${research.sources.length} public web source${research.sources.length === 1 ? "" : "s"}` : "submitted content only"} — not an official endorsement.
+          </span>
           {research.droppedUnsupportedFacts > 0 && (
-            <span>{research.droppedUnsupportedFacts} unverified statement(s) withheld</span>
+            <span className="font-medium">{research.droppedUnsupportedFacts} unverified statement(s) withheld</span>
           )}
         </div>
       </section>
 
-      {/* Partial / Missing-Evidence Alert if needed */}
+      {/* Partial / Missing-Evidence Alert */}
       {(research.reportState === "source_unavailable" || coverage?.budgetBlocked) && (
         <div className="rounded-2xl border border-[var(--status-caution-border)] bg-[var(--status-caution-bg)] p-4 flex items-start gap-3 text-xs sm:text-sm text-[var(--status-caution-text)]">
-          <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+          <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-[var(--status-caution-icon)]" />
           <div className="space-y-1">
             <p className="font-semibold">Limited external evidence retrieved</p>
             <p>
@@ -199,23 +258,60 @@ export function ResearchPanel({
         </div>
       )}
 
-      {/* 2 & 3 & 4: Structured Entity Cards (Company, Opportunity, Recruiter) */}
+      {/* 2. Five-Point Executive Summary */}
+      {fivePoints.length > 0 && (
+        <section
+          className="rounded-2xl border border-[var(--border-light)] bg-[var(--surface-0)] p-5 sm:p-6 space-y-4"
+          aria-labelledby="exec-summary-heading"
+          data-testid="five-point-summary"
+        >
+          <div className="flex items-center justify-between gap-2 border-b border-[var(--border-subtle)] pb-3">
+            <div className="flex items-center gap-2">
+              <ListChecks className="w-4 h-4 text-[var(--brand-primary)]" aria-hidden="true" />
+              <h2 id="exec-summary-heading" className="text-sm sm:text-base font-semibold text-[var(--ink-primary)]">
+                Key takeaways at a glance
+              </h2>
+            </div>
+            <span className="text-xs text-[var(--ink-muted)] tabular-nums">
+              {fivePoints.length} {fivePoints.length === 1 ? "point" : "points"}
+            </span>
+          </div>
+
+          <ol className="divide-y divide-[var(--border-subtle)]">
+            {fivePoints.map((pt, idx) => (
+              <li key={pt.id} className="py-3 first:pt-1 last:pb-1 flex items-start gap-3">
+                <span
+                  className={`mt-0.5 grid place-items-center w-6 h-6 rounded-full text-xs font-semibold tabular-nums shrink-0 ${POINT_TONE[pt.tone]}`}
+                >
+                  {idx + 1}
+                </span>
+                <div className="min-w-0 space-y-0.5">
+                  <p className="text-xs font-semibold text-[var(--ink-muted)]">{pt.label}</p>
+                  <p className="text-sm text-[var(--ink-primary)] leading-relaxed">{pt.detail}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
+
+      {/* 3. Structured Entity Profiles (Company, Opportunity, Recruiter) */}
       <section className="grid gap-4 md:grid-cols-3">
         {/* Company Profile */}
-        <div className="rounded-2xl border border-[var(--border-light)] bg-[var(--surface-0)] p-5 space-y-3 shadow-xs">
+        <div className="rounded-2xl border border-[var(--border-light)] bg-[var(--surface-0)] p-5 space-y-3">
           <div className="flex items-center gap-2 border-b border-[var(--border-subtle)] pb-2.5">
-            <Building2 className="w-4 h-4 text-[var(--brand-primary)]" />
-            <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-[var(--ink-primary)]">Company profile</h3>
+            <Building2 className="w-4 h-4 text-[var(--brand-primary)]" aria-hidden="true" />
+            <h3 className="text-sm font-semibold text-[var(--ink-primary)]">Company profile</h3>
           </div>
-          <div className="space-y-2 text-xs text-[var(--ink-secondary)]">
-            <p className="text-sm font-bold text-[var(--ink-primary)]">{research.company.name || "Not identified"}</p>
+          <div className="space-y-2 text-xs sm:text-sm text-[var(--ink-secondary)]">
+            <p className="text-sm font-semibold text-[var(--ink-primary)]">{research.company.name || "Not identified"}</p>
             {research.company.websitePresence && (
-              <span className="inline-block rounded-md bg-[var(--surface-2)] px-2 py-0.5 font-mono text-[10px] font-semibold text-[var(--ink-primary)]">
+              <span className="inline-block rounded-md bg-[var(--surface-2)] px-2 py-0.5 text-xs font-medium text-[var(--ink-primary)]">
                 {research.company.websitePresence.replace(/_/g, " ")}
               </span>
             )}
             {research.company.officialUrl ? (
-              <p className="break-all">
+              <p className="break-all text-xs">
                 Official site:{" "}
                 <a
                   href={research.company.officialUrl}
@@ -228,44 +324,46 @@ export function ResearchPanel({
                 </a>
               </p>
             ) : (
-              <p className="text-[var(--ink-muted)]">No corroborated official company site established.</p>
+              <p className="text-xs text-[var(--ink-muted)]">No corroborated official company site established.</p>
             )}
-            {research.company.headquarters && <p>Location: {research.company.headquarters}</p>}
-            {research.company.industry && <p>Sector: {research.company.industry}</p>}
+            {research.company.headquarters && <p className="text-xs">Location: {research.company.headquarters}</p>}
+            {research.company.industry && <p className="text-xs">Sector: {research.company.industry}</p>}
             {research.company.registrationOrCorporateSignals && (
-              <p className="text-[11px] bg-[var(--canvas)] border border-[var(--border-subtle)] rounded-lg p-2">
+              <p className="text-xs bg-[var(--surface-1)] border border-[var(--border-subtle)] rounded-lg p-2.5">
                 {research.company.registrationOrCorporateSignals}
               </p>
             )}
-            {research.company.summary && <p className="leading-relaxed">{research.company.summary}</p>}
+            {research.company.summary && <p className="text-xs leading-relaxed">{research.company.summary}</p>}
           </div>
         </div>
 
         {/* Opportunity Profile */}
-        <div className="rounded-2xl border border-[var(--border-light)] bg-[var(--surface-0)] p-5 space-y-3 shadow-xs">
+        <div className="rounded-2xl border border-[var(--border-light)] bg-[var(--surface-0)] p-5 space-y-3">
           <div className="flex items-center gap-2 border-b border-[var(--border-subtle)] pb-2.5">
-            <Briefcase className="w-4 h-4 text-[var(--brand-primary)]" />
-            <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-[var(--ink-primary)]">Opportunity profile</h3>
+            <Briefcase className="w-4 h-4 text-[var(--brand-primary)]" aria-hidden="true" />
+            <h3 className="text-sm font-semibold text-[var(--ink-primary)]">Opportunity profile</h3>
           </div>
           <div className="space-y-2 text-xs text-[var(--ink-secondary)]">
-            <p className="text-sm font-bold text-[var(--ink-primary)]">{opportunity?.programName || research.role || "Role not specified"}</p>
+            <p className="text-sm font-semibold text-[var(--ink-primary)]">
+              {opportunity?.programName || research.role || "Role not specified"}
+            </p>
             {research.role && opportunity?.programName && <p>Role: {research.role}</p>}
             {opportunity?.format && <p>Format: {opportunity.format}</p>}
             {opportunity?.applicationChannel && <p>Channel: {opportunity.applicationChannel}</p>}
-            {opportunity?.compensationOrFeeSummary && <p>Compensation / Fee: {opportunity.compensationOrFeeSummary}</p>}
+            {opportunity?.compensationOrFeeSummary && <p>Compensation / fee: {opportunity.compensationOrFeeSummary}</p>}
             {opportunity?.accreditedBodyMentioned && (
-              <div className="rounded-lg bg-[var(--canvas)] border border-[var(--border-subtle)] p-2.5 space-y-1">
+              <div className="rounded-lg bg-[var(--surface-1)] border border-[var(--border-subtle)] p-2.5 space-y-1">
                 <p className="font-semibold text-[var(--ink-primary)]">
                   Claimed affiliation: {opportunity.accreditedBodyMentioned}
                 </p>
-                <p className="font-mono text-[10px] uppercase text-[var(--ink-muted)]">
+                <p className="text-xs text-[var(--ink-muted)]">
                   Corroboration: {(opportunity.accreditationCorroboration ?? "unverified").replace(/_/g, " ")}
                 </p>
               </div>
             )}
             {research.feeOrPaymentRequests.length > 0 && (
               <div className="rounded-lg bg-[var(--status-risk-bg)] border border-[var(--status-risk-border)] p-2.5 text-[var(--status-risk-text)]">
-                <p className="font-bold text-[11px] uppercase font-mono">Payment / Fee Mentioned</p>
+                <p className="font-semibold text-xs">Payment or fee mentioned</p>
                 <ul className="list-disc pl-4 mt-1 space-y-0.5">
                   {research.feeOrPaymentRequests.map((f) => <li key={f}>{f}</li>)}
                 </ul>
@@ -274,75 +372,81 @@ export function ResearchPanel({
           </div>
         </div>
 
-        {/* Recruiter & Communication */}
-        <div className="rounded-2xl border border-[var(--border-light)] bg-[var(--surface-0)] p-5 space-y-3 shadow-xs">
+        {/* Recruiter & Channel */}
+        <div className="rounded-2xl border border-[var(--border-light)] bg-[var(--surface-0)] p-5 space-y-3">
           <div className="flex items-center gap-2 border-b border-[var(--border-subtle)] pb-2.5">
-            <UserCheck className="w-4 h-4 text-[var(--brand-primary)]" />
-            <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-[var(--ink-primary)]">Recruiter & channel</h3>
+            <UserCheck className="w-4 h-4 text-[var(--brand-primary)]" aria-hidden="true" />
+            <h3 className="text-sm font-semibold text-[var(--ink-primary)]">Recruiter &amp; channel</h3>
           </div>
           <div className="space-y-2 text-xs text-[var(--ink-secondary)]">
-            <p className="text-sm font-bold text-[var(--ink-primary)]">{research.recruiter.name || "Not identified"}</p>
-            <span className="inline-block rounded-md bg-[var(--surface-2)] px-2 py-0.5 font-mono text-[10px] font-semibold text-[var(--ink-primary)]">
+            <p className="text-sm font-semibold text-[var(--ink-primary)]">{research.recruiter.name || "Not identified"}</p>
+            <span className="inline-block rounded-md bg-[var(--surface-2)] px-2 py-0.5 text-xs font-medium text-[var(--ink-primary)]">
               {research.recruiter.corroboration.replace(/_/g, " ")}
             </span>
             {research.recruiter.channelType && (
-              <p className="font-mono text-[11px]">Channel type: {research.recruiter.channelType.replace(/_/g, " ")}</p>
+              <p>Channel type: {research.recruiter.channelType.replace(/_/g, " ")}</p>
             )}
-            {research.recruiter.contact && <p className="break-all font-mono text-[11px]">{research.recruiter.contact}</p>}
+            {research.recruiter.contact && <p className="break-all font-mono">{research.recruiter.contact}</p>}
             {research.recruiter.notes && <p className="leading-relaxed">{research.recruiter.notes}</p>}
           </div>
         </div>
       </section>
 
-      {/* 5. Website & Redirect Link Investigation */}
+      {/* 4. Website & Redirect Investigation */}
       {linkTrace && linkTrace.submittedUrl && (
-        <section className="rounded-2xl border border-[var(--border-light)] bg-[var(--surface-0)] p-5 sm:p-6 space-y-4 shadow-xs" data-testid="link-investigation">
+        <section
+          className="rounded-2xl border border-[var(--border-light)] bg-[var(--surface-0)] p-5 sm:p-6 space-y-4"
+          data-testid="link-investigation"
+        >
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] pb-3">
             <div className="flex items-center gap-2">
-              <Link2 className="w-4 h-4 text-[var(--brand-primary)]" />
-              <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-[var(--ink-primary)]">
-                Website & redirect investigation
+              <Link2 className="w-4 h-4 text-[var(--brand-primary)]" aria-hidden="true" />
+              <h3 className="text-sm sm:text-base font-semibold text-[var(--ink-primary)]">
+                Link &amp; destination trace
               </h3>
             </div>
-            <div className="flex flex-wrap gap-2 text-[10px] font-mono font-bold">
+            <div className="flex flex-wrap gap-2 text-xs font-medium">
               {linkTrace.shortenerUsed && (
-                <span className="rounded-md bg-amber-50 text-amber-800 border border-amber-200 px-2 py-0.5">
-                  URL SHORTENER DETECTED
+                <span className="rounded-md bg-[var(--status-review-bg)] text-[var(--status-review-text)] border border-[var(--status-review-border)] px-2.5 py-0.5">
+                  URL shortener detected
                 </span>
               )}
               {linkTrace.thirdPartyFormHosted && (
-                <span className="rounded-md bg-amber-50 text-amber-800 border border-amber-200 px-2 py-0.5">
-                  THIRD-PARTY FORM / PLATFORM
+                <span className="rounded-md bg-[var(--status-review-bg)] text-[var(--status-review-text)] border border-[var(--status-review-border)] px-2.5 py-0.5">
+                  Third-party form / platform
                 </span>
               )}
-              <span className="rounded-md bg-[var(--surface-2)] text-[var(--ink-primary)] px-2 py-0.5 uppercase">
-                Alignment: {linkTrace.domainAlignment.replace(/_/g, " ")}
+              <span className="rounded-md bg-[var(--surface-2)] text-[var(--ink-primary)] px-2.5 py-0.5">
+                Domain alignment: {linkTrace.domainAlignment.replace(/_/g, " ")}
               </span>
             </div>
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2 text-xs">
-            <div className="rounded-xl bg-[var(--canvas)] border border-[var(--border-light)] p-3.5 space-y-1">
-              <p className="font-mono text-[10px] uppercase font-bold text-[var(--ink-muted)]">Submitted URL</p>
+            <div className="rounded-xl bg-[var(--surface-1)] border border-[var(--border-subtle)] p-3.5 space-y-1">
+              <p className="font-medium text-[var(--ink-muted)]">Submitted URL</p>
               <p className="font-mono text-[var(--ink-primary)] break-all">{linkTrace.submittedUrl}</p>
             </div>
-            <div className="rounded-xl bg-[var(--canvas)] border border-[var(--border-light)] p-3.5 space-y-1">
-              <p className="font-mono text-[10px] uppercase font-bold text-[var(--ink-muted)]">Resolved Final Destination</p>
+            <div className="rounded-xl bg-[var(--surface-1)] border border-[var(--border-subtle)] p-3.5 space-y-1">
+              <p className="font-medium text-[var(--ink-muted)]">Resolved final destination</p>
               <p className="font-mono text-[var(--ink-primary)] break-all">{linkTrace.finalUrl || "Unavailable"}</p>
-              {linkTrace.pageTitle && <p className="text-[11px] text-[var(--ink-secondary)]">Title: {linkTrace.pageTitle}</p>}
+              {linkTrace.pageTitle && <p className="text-[var(--ink-secondary)]">Page title: {linkTrace.pageTitle}</p>}
             </div>
           </div>
 
           {linkTrace.redirectChain.length > 0 && (
             <div className="space-y-2">
-              <p className="font-mono text-[10px] uppercase font-bold text-[var(--ink-muted)]">Observed Redirect Chain</p>
-              <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono">
+              <p className="text-xs font-medium text-[var(--ink-muted)]">Observed redirect chain</p>
+              <div className="flex flex-wrap items-center gap-2 text-xs font-mono">
                 {linkTrace.redirectChain.map((hop, idx) => (
-                  <span key={`${hop.url}-${idx}`} className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--surface-1)] border border-[var(--border-light)] px-2.5 py-1">
-                    <span className="font-bold text-[var(--brand-primary)]">{hop.statusCode}</span>
-                    <span className="truncate max-w-[180px]">{hop.url}</span>
-                    <ArrowRight className="w-3 h-3 text-[var(--ink-muted)]" />
-                    <span className="font-semibold text-[var(--ink-primary)]">{hop.destinationHost}</span>
+                  <span
+                    key={`${hop.url}-${idx}`}
+                    className="inline-flex flex-wrap items-center gap-1.5 rounded-lg bg-[var(--surface-1)] border border-[var(--border-light)] px-2.5 py-1 max-w-full"
+                  >
+                    <span className="font-semibold text-[var(--brand-primary)] shrink-0">{hop.statusCode}</span>
+                    <span className="truncate max-w-[140px] sm:max-w-[200px] text-[var(--ink-secondary)]">{hop.url}</span>
+                    <ArrowRight className="w-3 h-3 text-[var(--ink-muted)] shrink-0" />
+                    <span className="font-semibold text-[var(--ink-primary)] break-all">{hop.destinationHost}</span>
                   </span>
                 ))}
               </div>
@@ -350,16 +454,20 @@ export function ResearchPanel({
           )}
 
           {linkTrace.fetchStatus === "failed" && linkTrace.fetchError && (
-            <p className="text-xs text-[var(--status-caution-text)] font-mono">
+            <p className="text-xs text-[var(--status-caution-text)]">
               Target retrieval note: {linkTrace.fetchError} ({linkTrace.fetchCode ?? "failed"})
             </p>
           )}
         </section>
       )}
 
-      {/* 6. Categorized Findings & Evidence Tabs */}
-      <section className="rounded-2xl border border-[var(--border-light)] bg-[var(--surface-0)] p-5 sm:p-6 space-y-5 shadow-xs">
-        <div className="flex gap-2 overflow-x-auto border-b border-[var(--border-light)] pb-px scrollbar-none" role="tablist" aria-label="Investigation findings categories">
+      {/* 5. Categorized Evidence & Findings */}
+      <section className="rounded-2xl border border-[var(--border-light)] bg-[var(--surface-0)] p-5 sm:p-6 space-y-5">
+        <div
+          className="flex flex-wrap gap-1.5 border-b border-[var(--border-subtle)] pb-3"
+          role="tablist"
+          aria-label="Investigation findings categories"
+        >
           {findingTabs.map((tab) => {
             const active = findingTab === tab.id;
             return (
@@ -369,10 +477,10 @@ export function ResearchPanel({
                 role="tab"
                 aria-selected={active}
                 onClick={() => setFindingTab(tab.id)}
-                className={`shrink-0 border-b-2 px-3 py-2 text-xs font-mono font-bold transition-colors -mb-px ${
+                className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
                   active
-                    ? "border-[var(--brand-primary)] text-[var(--brand-primary)]"
-                    : "border-transparent text-[var(--ink-muted)] hover:text-[var(--ink-primary)]"
+                    ? "bg-[var(--surface-accent)] text-[var(--brand-secondary)] font-semibold"
+                    : "text-[var(--ink-secondary)] hover:bg-[var(--surface-2)] hover:text-[var(--ink-primary)]"
                 }`}
               >
                 {tab.label} ({tab.count})
@@ -384,25 +492,33 @@ export function ResearchPanel({
         {findingTab === "facts" && (
           <div className="space-y-3" data-testid="research-facts">
             {research.facts.length === 0 ? (
-              <p className="text-xs text-[var(--ink-muted)] py-3">
-                No factual claims with matching verbatim source quotes were corroborated. Check the Claims, Caution Signals, and Sources tabs for full details.
+              <p className="text-xs sm:text-sm text-[var(--ink-muted)] py-2">
+                No factual claims with matching verbatim source quotes were corroborated. Review Caution Signals, Unverified Claims, and Sources below.
               </p>
             ) : (
               research.facts.map((f, idx) => {
                 const src = sourceTitleUrl(srcByKey, f);
                 return (
-                  <div key={`${f.statement}-${idx}`} className="rounded-xl border border-[var(--border-light)] bg-[var(--canvas)] p-4 space-y-2">
-                    <div className="flex items-start gap-2">
-                      <CheckCircle2 className="w-4 h-4 text-[var(--status-safe-text)] shrink-0 mt-0.5" />
-                      <p className="text-xs sm:text-sm font-semibold text-[var(--ink-primary)] leading-relaxed">{f.statement}</p>
+                  <div
+                    key={`${f.statement}-${idx}`}
+                    className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-1)] p-4 space-y-2.5"
+                  >
+                    <div className="flex items-start gap-2.5">
+                      <CheckCircle2 className="w-4 h-4 text-[var(--status-safe-icon)] shrink-0 mt-0.5" />
+                      <p className="text-sm font-semibold text-[var(--ink-primary)] leading-relaxed">{f.statement}</p>
                     </div>
-                    <blockquote className="ml-6 rounded-lg bg-[var(--surface-0)] border-l-2 border-[var(--brand-primary)] px-3 py-2 text-xs font-mono text-[var(--ink-secondary)]">
+                    <blockquote className="ml-6 rounded-lg bg-[var(--surface-0)] border-l-2 border-[var(--brand-primary)] px-3 py-2 text-xs text-[var(--ink-secondary)] leading-relaxed">
                       &ldquo;{f.quote}&rdquo;
                     </blockquote>
                     {src.url && (
-                      <div className="ml-6 flex items-center gap-2 text-[11px] font-mono text-[var(--ink-muted)]">
+                      <div className="ml-6 flex items-center gap-2 text-xs text-[var(--ink-muted)]">
                         <span>Source:</span>
-                        <a href={src.url} target="_blank" rel="noopener noreferrer" className="text-[var(--brand-primary)] hover:underline inline-flex items-center gap-1 break-all">
+                        <a
+                          href={src.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-[var(--brand-primary)] hover:underline inline-flex items-center gap-1 break-all font-mono"
+                        >
                           <span>{src.host}</span>
                           <ExternalLink className="w-3 h-3" />
                         </a>
@@ -418,14 +534,24 @@ export function ResearchPanel({
         {findingTab === "contradictions" && (
           <div className="space-y-3">
             {contradictions.length === 0 ? (
-              <p className="text-xs text-[var(--ink-muted)] py-3">No direct contradictions observed against retrieved public sources.</p>
+              <p className="text-xs sm:text-sm text-[var(--ink-muted)] py-2">
+                No direct contradictions observed against retrieved public sources.
+              </p>
             ) : (
               contradictions.map((c, idx) => (
-                <div key={idx} className="rounded-xl border border-[var(--status-risk-border)] bg-[var(--status-risk-bg)] p-4 space-y-1.5 text-xs">
-                  <p className="font-bold text-[var(--status-risk-text)]">Claim: {c.claim}</p>
+                <div
+                  key={idx}
+                  className="rounded-xl border border-[var(--status-risk-border)] bg-[var(--status-risk-bg)] p-4 space-y-1.5 text-xs sm:text-sm"
+                >
+                  <p className="font-semibold text-[var(--status-risk-text)]">Claim: {c.claim}</p>
                   <p className="text-[var(--ink-primary)]">Observed conflict: {c.finding}</p>
                   {c.sourceUrl && (
-                    <a href={c.sourceUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-mono text-[var(--brand-primary)] hover:underline">
+                    <a
+                      href={c.sourceUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 font-mono text-xs text-[var(--brand-primary)] hover:underline"
+                    >
                       <span>Inspect source</span>
                       <ExternalLink className="w-3 h-3" />
                     </a>
@@ -439,17 +565,22 @@ export function ResearchPanel({
         {findingTab === "risks" && (
           <div className="space-y-3">
             {research.riskIndicators.length === 0 ? (
-              <p className="text-xs text-[var(--ink-muted)] py-3">No explicit caution or fraud risk indicators extracted.</p>
+              <p className="text-xs sm:text-sm text-[var(--ink-muted)] py-2">
+                No explicit caution or fraud risk indicators extracted.
+              </p>
             ) : (
               research.riskIndicators.map((r, idx) => {
                 const sv = SEV_META[r.severity] ?? SEV_META.moderate;
                 return (
-                  <div key={idx} className="rounded-xl border border-[var(--border-light)] bg-[var(--canvas)] p-4 flex items-start justify-between gap-3">
+                  <div
+                    key={idx}
+                    className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-1)] p-4 flex items-start justify-between gap-3"
+                  >
                     <div className="space-y-1">
                       <p className="text-xs sm:text-sm font-medium text-[var(--ink-primary)]">{r.indicator}</p>
-                      <p className="text-[11px] font-mono text-[var(--ink-muted)]">Basis: {r.basis.replace(/_/g, " ")}</p>
+                      <p className="text-xs text-[var(--ink-muted)]">Basis: {r.basis.replace(/_/g, " ")}</p>
                     </div>
-                    <span className={`shrink-0 rounded-md border px-2 py-0.5 text-[10px] font-mono font-bold uppercase ${sv.cls}`}>
+                    <span className={`shrink-0 rounded-md border px-2.5 py-0.5 text-xs font-semibold ${sv.cls}`}>
                       {sv.label}
                     </span>
                   </div>
@@ -460,9 +591,9 @@ export function ResearchPanel({
         )}
 
         {findingTab === "claims" && (
-          <div className="grid gap-4 sm:grid-cols-2 text-xs">
+          <div className="grid gap-5 sm:grid-cols-2 text-xs sm:text-sm">
             <div className="space-y-2">
-              <h4 className="font-mono font-bold uppercase text-[11px] text-[var(--ink-secondary)]">Submitted claims</h4>
+              <h4 className="text-xs font-semibold text-[var(--ink-secondary)]">Submitted claims</h4>
               {research.submittedClaims.length === 0 ? (
                 <p className="text-[var(--ink-muted)]">None listed.</p>
               ) : (
@@ -472,7 +603,7 @@ export function ResearchPanel({
               )}
             </div>
             <div className="space-y-2">
-              <h4 className="font-mono font-bold uppercase text-[11px] text-[var(--ink-secondary)]">Uncorroborated claims</h4>
+              <h4 className="text-xs font-semibold text-[var(--ink-secondary)]">Uncorroborated claims</h4>
               {unverifiedClaims.length === 0 ? (
                 <p className="text-[var(--ink-muted)]">None highlighted separately.</p>
               ) : (
@@ -485,15 +616,18 @@ export function ResearchPanel({
         )}
 
         {findingTab === "inferences" && (
-          <div className="space-y-4 text-xs">
+          <div className="space-y-5 text-xs sm:text-sm">
             {research.inferences.length > 0 && (
               <div className="space-y-2">
-                <h4 className="font-mono font-bold uppercase text-[11px] text-[var(--ink-secondary)]">Reasoned inferences</h4>
+                <h4 className="text-xs font-semibold text-[var(--ink-secondary)]">Reasoned inferences</h4>
                 <div className="space-y-2">
                   {research.inferences.map((inf, idx) => (
-                    <div key={idx} className="rounded-xl border border-[var(--border-light)] bg-[var(--canvas)] p-3.5 space-y-1">
+                    <div
+                      key={idx}
+                      className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-1)] p-3.5 space-y-1"
+                    >
                       <p className="font-semibold text-[var(--ink-primary)]">{inf.statement}</p>
-                      <p className="font-mono text-[11px] text-[var(--ink-muted)]">Basis: {inf.basis}</p>
+                      <p className="text-xs text-[var(--ink-muted)]">Basis: {inf.basis}</p>
                     </div>
                   ))}
                 </div>
@@ -501,15 +635,19 @@ export function ResearchPanel({
             )}
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-1.5">
-                <h4 className="font-mono font-bold uppercase text-[11px] text-[var(--ink-secondary)]">Open unknowns</h4>
+                <h4 className="text-xs font-semibold text-[var(--ink-secondary)]">Open unknowns</h4>
                 <ul className="list-disc pl-4 space-y-1 text-[var(--ink-secondary)]">
-                  {research.unknowns.length ? research.unknowns.map((u) => <li key={u}>{u}</li>) : <li className="list-none text-[var(--ink-muted)]">None recorded.</li>}
+                  {research.unknowns.length
+                    ? research.unknowns.map((u) => <li key={u}>{u}</li>)
+                    : <li className="list-none text-[var(--ink-muted)]">None recorded.</li>}
                 </ul>
               </div>
               <div className="space-y-1.5">
-                <h4 className="font-mono font-bold uppercase text-[11px] text-[var(--ink-secondary)]">Missing evidence</h4>
+                <h4 className="text-xs font-semibold text-[var(--ink-secondary)]">Missing evidence</h4>
                 <ul className="list-disc pl-4 space-y-1 text-[var(--ink-secondary)]">
-                  {research.missingEvidence.length ? research.missingEvidence.map((m) => <li key={m}>{m}</li>) : <li className="list-none text-[var(--ink-muted)]">None recorded.</li>}
+                  {research.missingEvidence.length
+                    ? research.missingEvidence.map((m) => <li key={m}>{m}</li>)
+                    : <li className="list-none text-[var(--ink-muted)]">None recorded.</li>}
                 </ul>
               </div>
             </div>
@@ -517,63 +655,68 @@ export function ResearchPanel({
         )}
       </section>
 
-      {/* 7. Sources Reviewed */}
-      <section className="rounded-2xl border border-[var(--border-light)] bg-[var(--surface-0)] p-5 sm:p-6 space-y-4 shadow-xs" data-testid="research-sources">
+      {/* 6. Sources Reviewed */}
+      <section
+        className="rounded-2xl border border-[var(--border-light)] bg-[var(--surface-0)] p-5 sm:p-6 space-y-4"
+        data-testid="research-sources"
+      >
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] pb-3">
           <div className="flex items-center gap-2">
-            <Globe className="w-4 h-4 text-[var(--brand-primary)]" />
-            <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-[var(--ink-primary)]">
+            <Globe className="w-4 h-4 text-[var(--brand-primary)]" aria-hidden="true" />
+            <h3 className="text-sm sm:text-base font-semibold text-[var(--ink-primary)]">
               Sources reviewed ({research.sources.length})
             </h3>
           </div>
-          <span className="text-[11px] font-mono text-[var(--ink-muted)]">
+          <span className="text-xs text-[var(--ink-muted)] tabular-nums">
             {research.sources.filter((s) => s.retrievalOutcome === "retrieved").length} retrieved full pages
           </span>
         </div>
 
         {research.sources.length === 0 ? (
-          <p className="text-xs text-[var(--ink-muted)]">No external public web pages could be retrieved for this run.</p>
+          <p className="text-xs sm:text-sm text-[var(--ink-muted)]">
+            No external public web pages could be retrieved for this run.
+          </p>
         ) : (
-          <div className="space-y-3">
+          <div className="divide-y divide-[var(--border-subtle)]">
             {research.sources.map((s, idx) => {
               const tier = TIER_META[s.trustTier ?? (s.origin === "retrieved_page" ? 2 : 3)];
               return (
-                <div key={`${s.url}-${idx}`} className="rounded-xl border border-[var(--border-light)] bg-[var(--canvas)] p-4 space-y-2 text-xs">
+                <div key={`${s.url}-${idx}`} className="py-4 first:pt-1 last:pb-1 space-y-2 text-xs">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-2 min-w-0">
-                      <span className={`rounded-md border px-2 py-0.5 font-mono text-[10px] font-bold ${tier.badge}`}>
+                      <span className={`rounded-md border px-2 py-0.5 text-xs font-medium ${tier.badge}`}>
                         {tier.label}
                       </span>
                       {s.anecdotal && (
-                        <span className="rounded-md bg-amber-50 text-amber-800 border border-amber-200 px-2 py-0.5 font-mono text-[10px]">
+                        <span className="rounded-md bg-[var(--status-review-bg)] text-[var(--status-review-text)] border border-[var(--status-review-border)] px-2 py-0.5 text-xs">
                           Anecdotal — uncorroborated
                         </span>
                       )}
                       {s.retrievalOutcome && (
-                        <span className="rounded-md bg-[var(--surface-2)] px-2 py-0.5 font-mono text-[10px] text-[var(--ink-secondary)]">
+                        <span className="rounded-md bg-[var(--surface-2)] px-2 py-0.5 text-xs text-[var(--ink-secondary)]">
                           {s.retrievalOutcome.replace(/_/g, " ")}
                           {s.httpStatus ? ` · HTTP ${s.httpStatus}` : ""}
                         </span>
                       )}
                     </div>
-                    <span className="font-mono text-[10px] text-[var(--ink-muted)]">
+                    <span className="text-xs text-[var(--ink-muted)]">
                       {s.origin.replace(/_/g, " ")}
                     </span>
                   </div>
 
-                  <p className="font-semibold text-[var(--ink-primary)] break-words">{s.title}</p>
-                  {s.excerpt && <p className="text-[var(--ink-secondary)] leading-relaxed line-clamp-3">{s.excerpt}</p>}
-                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                  <p className="text-sm font-semibold text-[var(--ink-primary)] break-words">{s.title}</p>
+                  {s.excerpt && <p className="text-xs text-[var(--ink-secondary)] leading-relaxed line-clamp-3">{s.excerpt}</p>}
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
                     <a
                       href={s.url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 font-mono text-[11px] text-[var(--brand-primary)] hover:underline break-all"
+                      className="inline-flex items-center gap-1 font-mono text-xs text-[var(--brand-primary)] hover:underline break-all"
                     >
                       <span>{s.url}</span>
                       <ExternalLink className="w-3 h-3 shrink-0" />
                     </a>
-                    {s.domain && <span className="font-mono text-[10px] text-[var(--ink-muted)]">{s.domain}</span>}
+                    {s.domain && <span className="font-mono text-xs text-[var(--ink-muted)]">{s.domain}</span>}
                   </div>
                 </div>
               );
@@ -582,8 +725,27 @@ export function ResearchPanel({
         )}
       </section>
 
-      {/* 8. Research Coverage & Limitations (Expandable) */}
-      <section className="rounded-2xl border border-[var(--border-light)] bg-[var(--surface-0)] overflow-hidden shadow-xs">
+      {/* 7. Next Recommended Actions */}
+      {research.nextSteps.length > 0 && (
+        <section className="rounded-2xl border border-[var(--border-light)] bg-[var(--surface-0)] p-5 sm:p-6 space-y-3">
+          <div className="flex items-center gap-2">
+            <ShieldAlert className="w-4 h-4 text-[var(--brand-primary)]" aria-hidden="true" />
+            <h3 className="text-sm sm:text-base font-semibold text-[var(--ink-primary)]">
+              Recommended next steps
+            </h3>
+          </div>
+          <ol className="space-y-2 list-decimal pl-5 text-xs sm:text-sm text-[var(--ink-secondary)] leading-relaxed">
+            {research.nextSteps.map((step) => <li key={step}>{step}</li>)}
+          </ol>
+          <p className="text-xs text-[var(--ink-muted)] flex items-center gap-1.5 pt-3 border-t border-[var(--border-subtle)]">
+            <Lock className="w-3.5 h-3.5 shrink-0" />
+            <span>Private to your Internyra account; anonymized operational telemetry supports service health.</span>
+          </p>
+        </section>
+      )}
+
+      {/* 8. Technical Coverage & Diagnostics (Collapsed by default for students) */}
+      <section className="rounded-2xl border border-[var(--border-light)] bg-[var(--surface-0)] overflow-hidden">
         <button
           type="button"
           onClick={() => setCoverageOpen((o) => !o)}
@@ -591,92 +753,84 @@ export function ResearchPanel({
           className="w-full px-5 sm:px-6 py-4 flex items-center justify-between text-left hover:bg-[var(--surface-1)] transition-colors"
         >
           <div className="flex items-center gap-2">
-            <HelpCircle className="w-4 h-4 text-[var(--brand-primary)]" />
-            <span className="text-xs font-mono font-bold uppercase tracking-wider text-[var(--ink-primary)]">
-              Research coverage, queries & limitations
+            <HelpCircle className="w-4 h-4 text-[var(--ink-muted)]" aria-hidden="true" />
+            <span className="text-sm font-medium text-[var(--ink-primary)]">
+              Technical diagnostics &amp; research coverage
             </span>
           </div>
           {coverageOpen ? <ChevronUp className="w-4 h-4 text-[var(--ink-muted)]" /> : <ChevronDown className="w-4 h-4 text-[var(--ink-muted)]" />}
         </button>
+
         {coverageOpen && (
-          <div className="px-5 sm:px-6 pb-5 pt-2 border-t border-[var(--border-subtle)] space-y-4 text-xs text-[var(--ink-secondary)]">
-            {coverage ? (
-              <>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 font-mono">
-                  <div className="rounded-xl bg-[var(--canvas)] p-3 border border-[var(--border-subtle)]">
-                    <p className="text-[10px] text-[var(--ink-muted)] uppercase">Search executed</p>
-                    <p className="font-bold text-[var(--ink-primary)] mt-0.5">{coverage.webSearchExecuted ? "Yes" : "No"}</p>
-                  </div>
-                  <div className="rounded-xl bg-[var(--canvas)] p-3 border border-[var(--border-subtle)]">
-                    <p className="text-[10px] text-[var(--ink-muted)] uppercase">Queries run</p>
-                    <p className="font-bold text-[var(--ink-primary)] mt-0.5">{coverage.queriesExecuted.length}</p>
-                  </div>
-                  <div className="rounded-xl bg-[var(--canvas)] p-3 border border-[var(--border-subtle)]">
-                    <p className="text-[10px] text-[var(--ink-muted)] uppercase">Pages fetched</p>
-                    <p className="font-bold text-[var(--ink-primary)] mt-0.5">{coverage.pagesRetrieved} / {coverage.pagesAttempted}</p>
-                  </div>
-                  <div className="rounded-xl bg-[var(--canvas)] p-3 border border-[var(--border-subtle)]">
-                    <p className="text-[10px] text-[var(--ink-muted)] uppercase">Fallback</p>
-                    <p className="font-bold text-[var(--ink-primary)] mt-0.5">{coverage.fallbackUsed ? coverage.fallbackReason ?? "Yes" : "No"}</p>
-                  </div>
-                </div>
+          <div className="px-5 sm:px-6 pb-5 pt-3 border-t border-[var(--border-subtle)] space-y-4 text-xs text-[var(--ink-secondary)]">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <div className="rounded-xl bg-[var(--surface-1)] p-3 border border-[var(--border-subtle)]">
+                <p className="text-[var(--ink-muted)]">Provider / model</p>
+                <p className="font-mono font-semibold text-[var(--ink-primary)] mt-0.5 break-all">
+                  {research.provider} / {research.model}
+                </p>
+              </div>
+              <div className="rounded-xl bg-[var(--surface-1)] p-3 border border-[var(--border-subtle)]">
+                <p className="text-[var(--ink-muted)]">Queries executed</p>
+                <p className="font-mono font-semibold text-[var(--ink-primary)] mt-0.5 tabular-nums">
+                  {coverage ? coverage.queriesExecuted.length : "—"}
+                </p>
+              </div>
+              <div className="rounded-xl bg-[var(--surface-1)] p-3 border border-[var(--border-subtle)]">
+                <p className="text-[var(--ink-muted)]">Pages retrieved</p>
+                <p className="font-mono font-semibold text-[var(--ink-primary)] mt-0.5 tabular-nums">
+                  {coverage ? `${coverage.pagesRetrieved} / ${coverage.pagesAttempted}` : "—"}
+                </p>
+              </div>
+              <div className="rounded-xl bg-[var(--surface-1)] p-3 border border-[var(--border-subtle)]">
+                <p className="text-[var(--ink-muted)]">Fallback used</p>
+                <p className="font-mono font-semibold text-[var(--ink-primary)] mt-0.5">
+                  {coverage?.fallbackUsed ? coverage.fallbackReason ?? "Yes" : "No"}
+                </p>
+              </div>
+            </div>
 
-                {coverage.queriesExecuted.length > 0 && (
-                  <div className="space-y-1.5">
-                    <p className="font-mono font-bold text-[10px] uppercase text-[var(--ink-muted)]">Search queries executed</p>
-                    <ul className="space-y-1 font-mono text-[11px]">
-                      {coverage.queriesExecuted.map((q) => <li key={q} className="rounded bg-[var(--canvas)] px-2.5 py-1 border border-[var(--border-subtle)]">{q}</li>)}
-                    </ul>
-                  </div>
-                )}
-
-                {coverage.inaccessibleSources.length > 0 && (
-                  <div className="space-y-1.5">
-                    <p className="font-mono font-bold text-[10px] uppercase text-[var(--ink-muted)]">Inaccessible or disallowed sources</p>
-                    <ul className="space-y-1 font-mono text-[11px]">
-                      {coverage.inaccessibleSources.map((x) => (
-                        <li key={x.url} className="rounded bg-[var(--canvas)] px-2.5 py-1 border border-[var(--border-subtle)] break-all">
-                          {x.url} — {x.reason}
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-
-                {coverage.notCheckedAreas.length > 0 && (
-                  <div className="space-y-1.5">
-                    <p className="font-mono font-bold text-[10px] uppercase text-[var(--ink-muted)]">What could not be checked</p>
-                    <ul className="list-disc pl-4 space-y-1">
-                      {coverage.notCheckedAreas.map((a) => <li key={a}>{a}</li>)}
-                    </ul>
-                  </div>
-                )}
-              </>
-            ) : (
-              <p className="text-[var(--ink-muted)]">Generated under report schema v{research.schemaVersion}.</p>
+            {coverage && coverage.queriesExecuted.length > 0 && (
+              <div className="space-y-1.5">
+                <p className="font-medium text-[var(--ink-muted)]">Search queries executed</p>
+                <ul className="space-y-1 font-mono text-xs">
+                  {coverage.queriesExecuted.map((q) => (
+                    <li key={q} className="rounded-lg bg-[var(--surface-1)] px-2.5 py-1.5 border border-[var(--border-subtle)]">
+                      {q}
+                    </li>
+                  ))}
+                </ul>
+              </div>
             )}
+
+            {coverage && coverage.inaccessibleSources.length > 0 && (
+              <div className="space-y-1.5">
+                <p className="font-medium text-[var(--ink-muted)]">Inaccessible or disallowed sources</p>
+                <ul className="space-y-1 font-mono text-xs">
+                  {coverage.inaccessibleSources.map((x) => (
+                    <li key={x.url} className="rounded-lg bg-[var(--surface-1)] px-2.5 py-1.5 border border-[var(--border-subtle)] break-all">
+                      {x.url} — {x.reason}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            {coverage && coverage.notCheckedAreas.length > 0 && (
+              <div className="space-y-1.5">
+                <p className="font-medium text-[var(--ink-muted)]">Not checked in this run</p>
+                <ul className="list-disc pl-4 space-y-1">
+                  {coverage.notCheckedAreas.map((a) => <li key={a}>{a}</li>)}
+                </ul>
+              </div>
+            )}
+
+            <p className="text-[var(--ink-muted)] font-mono">
+              Schema v{research.schemaVersion} · Generated {research.generatedAt}
+            </p>
           </div>
         )}
       </section>
-
-      {/* 9. Next Recommended Actions */}
-      {research.nextSteps.length > 0 && (
-        <section className="rounded-2xl border border-[var(--border-light)] bg-[var(--surface-0)] p-5 sm:p-6 space-y-3 shadow-xs">
-          <div className="flex items-center gap-2">
-            <ShieldAlert className="w-4 h-4 text-[var(--brand-primary)]" />
-            <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-[var(--ink-primary)]">
-              Recommended next actions
-            </h3>
-          </div>
-          <ol className="space-y-2 list-decimal pl-5 text-xs sm:text-sm text-[var(--ink-secondary)] leading-relaxed">
-            {research.nextSteps.map((step) => <li key={step}>{step}</li>)}
-          </ol>
-          <p className="text-[11px] font-mono text-[var(--ink-muted)] flex items-center gap-1.5 pt-2 border-t border-[var(--border-subtle)]">
-            <Lock className="w-3 h-3 shrink-0" />
-            <span>Private to your Internyra account; operations telemetry is visible to system administrators.</span>
-          </p>
-        </section>
-      )}
     </div>
   );
 }

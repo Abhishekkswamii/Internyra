@@ -47,7 +47,7 @@ const TONE_CLASSES: Record<BadgeTone, string> = {
   caution: "bg-[var(--status-review-bg)] text-[var(--status-review-text)] border-[var(--status-review-border)]",
   risk: "bg-[var(--status-risk-bg)] text-[var(--status-risk-text)] border-[var(--status-risk-border)]",
   neutral: "bg-[var(--surface-2)] text-[var(--ink-secondary)] border-[var(--border-light)]",
-  brand: "bg-[var(--surface-accent)] text-[#2a4de0] border-[#b0c0ff]",
+  brand: "bg-[var(--surface-accent)] text-[var(--brand-primary)] border-[var(--brand-primary)]/30",
 };
 
 export interface StatusBadgeProps {
@@ -85,7 +85,7 @@ export function StatusBadge({
 
   const sizeClasses =
     size === "sm"
-      ? "text-[10px] px-2 py-0.5 gap-1 font-mono uppercase tracking-wider"
+      ? "text-[11px] px-2 py-0.5 gap-1 font-medium"
       : "text-xs px-2.5 py-1 gap-1.5 font-medium";
 
   return (

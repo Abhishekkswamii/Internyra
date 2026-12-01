@@ -14,7 +14,7 @@ export function Logo({
   variant = "full",
   size = "md",
   className = "",
-  theme = "light",
+  theme = "auto",
   asLink = true,
   href = "/",
 }: LogoProps) {
@@ -26,8 +26,8 @@ export function Logo({
     xl: { icon: 48, fullW: 220, fullH: 48, text: "text-3xl", dot: 3.5 },
   }[size];
 
-  const isDark = theme === "dark";
-  const textColor = isDark ? "text-slate-50" : "text-slate-900";
+  const textColor =
+    theme === "dark" ? "text-slate-50" : theme === "light" ? "text-slate-900" : "text-[var(--ink-primary)]";
 
   const IconSvg = (
     <svg
