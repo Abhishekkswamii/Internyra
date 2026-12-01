@@ -19,9 +19,12 @@ interface HeroProps {
 
 export function Hero({ onSubmit, isRunning, initialDraft }: HeroProps) {
   const online = useOnline();
-  const [activeTab, setActiveTab] = useState<"link" | "message">(initialDraft?.kind === "message" ? "message" : "link");
-  const [inputValue, setInputValue] = useState((initialDraft?.kind === "message" ? initialDraft.text : initialDraft?.url) ?? "");
+  const [tabChoice, setTabChoice] = useState<"link" | "message" | null>(null);
+  const [draftOverride, setDraftOverride] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState("");
+
+  const activeTab: "link" | "message" = tabChoice ?? (initialDraft?.kind === "message" ? "message" : "link");
+  const inputValue = draftOverride ?? (initialDraft?.kind === "message" ? initialDraft.text : initialDraft?.url) ?? "";
 
   const submit = (value: string, kind: "link" | "message") => {
     const trimmed = value.trim();
@@ -45,7 +48,7 @@ export function Hero({ onSubmit, isRunning, initialDraft }: HeroProps) {
   };
 
   const handleChange = (value: string) => {
-    setInputValue(value);
+    setDraftOverride(value);
     if (errorMessage) setErrorMessage("");
     saveDraft(activeTab === "link" ? { kind: "link", url: value } : { kind: "message", text: value });
   };
@@ -54,7 +57,7 @@ export function Hero({ onSubmit, isRunning, initialDraft }: HeroProps) {
     <button
       type="button"
       onClick={() => {
-        setActiveTab(mode);
+        setTabChoice(mode);
         setErrorMessage("");
       }}
       aria-pressed={activeTab === mode}

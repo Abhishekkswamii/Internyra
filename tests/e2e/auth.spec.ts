@@ -264,15 +264,35 @@ test.describe("pending inspection handoff through the new pages", () => {
     const url = uniqueUrl();
     await submitFromHero(page, url);
     const before = (await findInspections("pending_auth")).find((r) => (r as unknown as { submission: { url: string } }).submission.url === url)!;
+    await page.getByRole("button", { name: "Close dialog" }).click();
     await page.getByTestId("nav-actions").getByRole("link", { name: "Sign up" }).click();
-    await page.waitForURL("**/signup");
+    await expect(page).toHaveURL(/\/signup$/);
+    await expect(page.getByTestId("locked-shell")).toBeVisible();
     const email = uniqueEmail("handoff");
-    await signUpViaUI(page, { email, path: page.url() });
-    await page.waitForURL("**/app", { timeout: 30_000 });
+    await page.getByLabel("Email address").fill(email);
+    await page.getByLabel("Password").fill("pass-1234");
+    await page.getByRole("button", { name: "Create account and continue" }).click();
+    await page.waitForURL(/\/app\/reports\/insp_/, { timeout: 30_000 });
+    await page.goto("/app");
     await expect(page.getByTestId("inspection-row")).toHaveCount(1, { timeout: 20_000 });
     // The dashboard must already reflect the claim: no stale "Waiting for sign-in" chip.
     await expect(page.getByTestId("inspection-row")).toContainText("Queued");
     await expect(page.getByTestId("inspection-row")).not.toContainText("Waiting for sign-in");
+    const after = (await findInspections()).find((r) => r.id === before.id)!;
+    expect(after.ownerUid).toBe(before.ownerUid);
+    expect(after.status).toBe("queued");
+    expect((await adminAuth().getUser(after.ownerUid)).email).toBe(email);
+  });
+
+  test("visiting /signup directly after submitting keeps the SAME identity and reaches the dashboard", async ({ page }) => {
+    const url = uniqueUrl();
+    await submitFromHero(page, url);
+    const before = (await findInspections("pending_auth")).find((r) => (r as unknown as { submission: { url: string } }).submission.url === url)!;
+    const email = uniqueEmail("directhandoff");
+    await signUpViaUI(page, { email, path: "/signup" });
+    await page.waitForURL("**/app", { timeout: 30_000 });
+    await expect(page.getByTestId("inspection-row")).toHaveCount(1, { timeout: 20_000 });
+    await expect(page.getByTestId("inspection-row")).toContainText("Queued");
     const after = (await findInspections()).find((r) => r.id === before.id)!;
     expect(after.ownerUid).toBe(before.ownerUid);
     expect(after.status).toBe("queued");

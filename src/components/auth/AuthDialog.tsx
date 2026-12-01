@@ -149,7 +149,6 @@ export function AuthDialog({
     // Also claim any other pending requests in background
     if (token) void claimPendingInspections(token, res.anonymousToken);
     router.push(`/app/reports/${encodeURIComponent(r.data.inspection.id)}?start=1`);
-    onClose?.();
   };
 
   const handleAuthSuccess = async (res: AuthResult) => {
@@ -168,7 +167,6 @@ export function AuthDialog({
     const token = await getIdToken(true);
     if (token) await claimPendingInspections(token, res.anonymousToken);
     router.replace(resolvedNext);
-    onClose?.();
   };
 
   const handleSubmit = async (e: React.FormEvent) => {

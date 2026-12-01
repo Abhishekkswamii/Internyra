@@ -98,7 +98,6 @@ export default function HomePage() {
       />
       <main className="flex-1">
         <Hero
-          key={hydrated ? "client" : "server"}
           initialDraft={draft}
           onSubmit={handleSubmit}
           isRunning={submitting}
@@ -127,7 +126,7 @@ export default function HomePage() {
         onClose={() => {
           setAuthOpen(false);
           if (typeof window !== "undefined" && (window.location.pathname === "/login" || window.location.pathname === "/signup")) {
-            window.history.pushState(null, "", "/");
+            window.history.replaceState(null, "", "/");
           }
         }}
         pendingInspection={pending}
