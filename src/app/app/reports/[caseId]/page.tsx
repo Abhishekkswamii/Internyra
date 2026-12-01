@@ -227,8 +227,16 @@ function ReportDetailContent() {
         <div className="flex items-center gap-2">
           <button
             type="button"
+            onClick={() => window.print()}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--surface-0)] border border-[var(--border-light)] px-3 py-1.5 text-xs font-mono font-semibold text-[var(--ink-secondary)] hover:bg-[var(--surface-2)] transition-all print:hidden"
+          >
+            <span>Print report</span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => exportCase(inspection, inspection.id)}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--surface-0)] border border-[var(--border-light)] px-3 py-1.5 text-xs font-mono font-semibold text-[var(--ink-secondary)] hover:bg-[var(--surface-2)] transition-all"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--surface-0)] border border-[var(--border-light)] px-3 py-1.5 text-xs font-mono font-semibold text-[var(--ink-secondary)] hover:bg-[var(--surface-2)] transition-all print:hidden"
           >
             <Download className="w-3.5 h-3.5" />
             <span>Export JSON</span>
@@ -238,7 +246,7 @@ function ReportDetailContent() {
             type="button"
             onClick={handleDelete}
             title="Delete this report"
-            className="grid place-items-center w-8 h-8 rounded-lg text-[var(--ink-muted)] hover:text-[var(--status-risk-text)] hover:bg-[var(--status-risk-bg)] transition-colors"
+            className="grid place-items-center w-8 h-8 rounded-lg text-[var(--ink-muted)] hover:text-[var(--status-risk-text)] hover:bg-[var(--status-risk-bg)] transition-colors print:hidden"
             aria-label="Delete report"
           >
             <Trash2 className="w-3.5 h-3.5" />
@@ -248,7 +256,14 @@ function ReportDetailContent() {
 
       {runError && <p role="alert" className="rounded-lg border border-[var(--status-risk-border)] bg-[var(--status-risk-bg)] p-3 text-xs text-[var(--status-risk-text)]">{runError}</p>}
 
-      {inspection.research && <ResearchPanel research={inspection.research} inspection={inspection} />}
+      {inspection.research && (
+        <ResearchPanel
+          research={inspection.research}
+          inspection={inspection}
+          onRefresh={() => void start(true)}
+          refreshing={starting}
+        />
+      )}
 
       {/* Primary Assessment Banner */}
       <div className={`rounded-xl p-5 sm:p-7 border shadow-xs ${meta.banner}`} data-testid="report-assessment">

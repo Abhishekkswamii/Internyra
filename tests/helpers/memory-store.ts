@@ -101,6 +101,16 @@ export class MemoryStore implements InspectionStore {
     const all = [...this.inspections.values()].sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1)).map((r) => ({ ...r, submission: { ...r.submission, text: undefined } }));
     return this.page(all, limit, cursor);
   }
+  async getInspectionByIdAdmin(id: string): Promise<InspectionRecord | null> {
+    for (const r of this.inspections.values()) {
+      if (r.id === id) {
+        const clone = structuredClone(r);
+        if (clone.submission) clone.submission.text = undefined;
+        return clone;
+      }
+    }
+    return null;
+  }
   async adminListUsage(limit: number, cursor?: string | null) {
     const all = [...this.usage].sort((a, b) => (a.timestamp < b.timestamp ? 1 : -1));
     const rows = cursor ? all.filter((r) => r.timestamp < cursor) : all;

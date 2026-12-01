@@ -1,280 +1,682 @@
-import React from "react";
-import { AlertTriangle, ExternalLink, Info, ShieldAlert, ShieldCheck } from "lucide-react";
-import { STATUS_LABEL, type ResearchReport, type ResearchStatus } from "@/lib/research/types";
-import type { Inspection } from "@/lib/inspections-client";
-import { formatDateTime } from "./meta";
+"use client";
 
-const TONE: Record<ResearchStatus, { box: string; icon: typeof ShieldCheck; color: string; badge: string }> = {
-  no_major_red_flags_found: {
-    box: "bg-emerald-50/70 border-emerald-200 text-emerald-950",
-    icon: ShieldCheck,
-    color: "text-emerald-600",
-    badge: "bg-emerald-100 text-emerald-800 border-emerald-300",
-  },
-  needs_caution: {
-    box: "bg-amber-50/70 border-amber-200 text-amber-950",
-    icon: AlertTriangle,
-    color: "text-amber-600",
-    badge: "bg-amber-100 text-amber-800 border-amber-300",
-  },
-  suspicious_indicators_found: {
-    box: "bg-rose-50/70 border-rose-200 text-rose-950",
-    icon: ShieldAlert,
-    color: "text-rose-600",
-    badge: "bg-rose-100 text-rose-800 border-rose-300",
-  },
-  insufficient_evidence: {
-    box: "bg-slate-50 border-slate-200 text-slate-900",
-    icon: Info,
-    color: "text-slate-500",
-    badge: "bg-slate-100 text-slate-800 border-slate-300",
-  },
+import { useState } from "react";
+import {
+  Building2,
+  Briefcase,
+  UserCheck,
+  Link2,
+  ShieldAlert,
+  CheckCircle2,
+  AlertTriangle,
+  HelpCircle,
+  ExternalLink,
+  Globe,
+  ChevronDown,
+  ChevronUp,
+  RotateCw,
+  ArrowRight,
+  Lock,
+} from "lucide-react";
+import { STATUS_LABEL, type ResearchReport, type ResearchSource, type ResearchStatus } from "@/lib/research/types";
+import type { InspectionRecord } from "@/lib/store/types";
+
+const BANNER_META: Record<ResearchStatus, string> = {
+  suspicious_indicators_found: "border-[var(--status-risk-border)] bg-[var(--status-risk-bg)] text-[var(--status-risk-text)]",
+  needs_caution: "border-[var(--status-caution-border)] bg-[var(--status-caution-bg)] text-[var(--status-caution-text)]",
+  insufficient_evidence: "border-[var(--border-medium)] bg-[var(--surface-1)] text-[var(--ink-primary)]",
+  no_major_red_flags_found: "border-[var(--status-safe-border)] bg-[var(--status-safe-bg)] text-[var(--status-safe-text)]",
 };
 
-const CONF = { low: "Low confidence", moderate: "Moderate confidence", high: "High confidence" } as const;
-const SEV = { low: "Low", medium: "Medium", high: "High" } as const;
+const REPORT_STATE_META: Record<string, { label: string; style: string }> = {
+  completed: { label: "Completed", style: "bg-emerald-50 text-emerald-800 border-emerald-200" },
+  partial: { label: "Partial coverage", style: "bg-amber-50 text-amber-800 border-amber-200" },
+  needs_review: { label: "Needs caution review", style: "bg-rose-50 text-rose-800 border-rose-200" },
+  source_unavailable: { label: "Target source unavailable", style: "bg-amber-50 text-amber-800 border-amber-200" },
+  validation_failed: { label: "Validation failed", style: "bg-rose-50 text-rose-800 border-rose-200" },
+  provider_unavailable: { label: "Provider unavailable", style: "bg-rose-50 text-rose-800 border-rose-200" },
+};
 
-function List({ title, items, empty }: { title: string; items: React.ReactNode[]; empty?: string }) {
-  if (items.length === 0 && !empty) return null;
-  return (
-    <section className="space-y-2">
-      <h4 className="text-[11px] font-mono font-bold uppercase tracking-wider text-[var(--ink-primary)]">
-        {title}
-      </h4>
-      {items.length ? (
-        <ul className="list-disc space-y-1.5 pl-5 text-xs sm:text-sm leading-relaxed text-[var(--ink-secondary)]">
-          {items.map((x, i) => (
-            <li key={i}>{x}</li>
-          ))}
-        </ul>
-      ) : (
-        <p className="text-xs font-mono text-[var(--ink-muted)]">{empty}</p>
-      )}
-    </section>
-  );
+const SEV_META = {
+  low: { label: "Low", cls: "bg-[var(--surface-2)] text-[var(--ink-secondary)] border-[var(--border-light)]" },
+  moderate: { label: "Moderate", cls: "bg-[var(--status-caution-bg)] text-[var(--status-caution-text)] border-[var(--status-caution-border)]" },
+  high: { label: "High", cls: "bg-[var(--status-risk-bg)] text-[var(--status-risk-text)] border-[var(--status-risk-border)]" },
+} as const;
+
+const TIER_META: Record<number, { label: string; badge: string }> = {
+  1: { label: "Tier 1 · Official / Primary", badge: "bg-emerald-50 text-emerald-800 border-emerald-200" },
+  2: { label: "Tier 2 · Directory / Academic", badge: "bg-sky-50 text-sky-800 border-sky-200" },
+  3: { label: "Tier 3 · Community / Anecdotal", badge: "bg-amber-50 text-amber-800 border-amber-200" },
+  4: { label: "Tier 4 · Submitted / Unverified", badge: "bg-slate-100 text-slate-700 border-slate-200" },
+};
+
+type FindingTab = "facts" | "contradictions" | "risks" | "claims" | "inferences";
+
+function formatAge(seconds?: number): string | null {
+  if (seconds === undefined) return null;
+  if (seconds < 60) return `${seconds}s old`;
+  if (seconds < 3600) return `${Math.floor(seconds / 60)}m old`;
+  return `${Math.floor(seconds / 3600)}h old`;
 }
 
-export function ResearchPanel({ research, inspection }: { research: ResearchReport; inspection: Inspection }) {
-  const tone = TONE[research.status];
-  const Icon = tone.icon;
-  const srcIndex = new Map(research.sources.map((s) => [s.id, s]));
-  const ranWith = inspection.provider ? `${inspection.provider} (${inspection.model})` : "unknown provider";
+function sourceTitleUrl(srcMap: Map<string, ResearchSource>, fact: ResearchReport["facts"][number]): { url?: string; host: string } {
+  const matched =
+    (fact.sourceId ? srcMap.get(fact.sourceId) : undefined) ??
+    (fact.sourceUrl ? srcMap.get(fact.sourceUrl) : undefined);
+  const url = fact.sourceUrl ?? matched?.url;
+  if (!url) return { host: "Source" };
+  try {
+    return { url, host: new URL(url).hostname };
+  } catch {
+    return { url, host: url };
+  }
+}
+
+export function ResearchPanel({
+  research,
+  inspection,
+  onRefresh,
+  refreshing,
+}: {
+  research: ResearchReport;
+  inspection: Partial<InspectionRecord>;
+  onRefresh?: () => void;
+  refreshing?: boolean;
+}) {
+  const [findingTab, setFindingTab] = useState<FindingTab>(
+    research.facts.length > 0
+      ? "facts"
+      : research.riskIndicators.length > 0
+        ? "risks"
+        : (research.submittedClaims.length > 0 || (research.unverifiedClaims?.length ?? 0) > 0)
+          ? "claims"
+          : "inferences"
+  );
+  const [coverageOpen, setCoverageOpen] = useState(false);
+
+  const srcByKey = new Map<string, ResearchSource>();
+  for (const s of research.sources) {
+    if (s.id) srcByKey.set(s.id, s);
+    srcByKey.set(s.url, s);
+  }
+
+  const stateBadge = REPORT_STATE_META[research.reportState ?? "completed"] ?? REPORT_STATE_META.completed;
+  const ageText = formatAge(inspection.cacheAgeSeconds);
+  const contradictions = research.contradictions ?? [];
+  const unverifiedClaims = research.unverifiedClaims ?? [];
+  const opportunity = research.opportunityProfile;
+  const linkTrace = research.linkInvestigation;
+  const coverage = research.coverage;
+
+  const findingTabs: { id: FindingTab; label: string; count: number }[] = [
+    { id: "facts", label: "Confirmed facts", count: research.facts.length },
+    { id: "contradictions", label: "Contradictions", count: contradictions.length },
+    { id: "risks", label: "Caution signals", count: research.riskIndicators.length },
+    { id: "claims", label: "Submitted & unverified claims", count: research.submittedClaims.length + unverifiedClaims.length + research.feeOrPaymentRequests.length },
+    { id: "inferences", label: "Inferences & unknowns", count: research.inferences.length + research.unknowns.length },
+  ];
+
+  const primaryTitle =
+    opportunity?.programName ||
+    research.company.name ||
+    research.role ||
+    linkTrace?.pageTitle ||
+    "Internship Investigation Report";
 
   return (
-    <section className="space-y-6" aria-labelledby="research-title" data-testid="research-panel">
-      {/* Primary Research Result Dossier Header */}
-      <div className={`rounded-2xl border p-5 sm:p-7 shadow-xs ${tone.box}`}>
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-black/5 pb-3">
-          <span className="text-[10px] font-mono font-bold uppercase tracking-wider opacity-75">
-            Corroborated Intelligence Finding
-          </span>
-          <span className={`text-[10px] font-mono font-bold uppercase px-2 py-0.5 rounded border ${tone.badge}`}>
-            {CONF[research.confidence]}
-          </span>
-        </div>
-
-        <div className="mt-3 flex items-center gap-3">
-          <div className="grid place-items-center w-9 h-9 rounded-xl bg-white/70 shrink-0 shadow-2xs">
-            <Icon className={`h-5 w-5 ${tone.color}`} aria-hidden="true" />
-          </div>
-          <div>
-            <h2 id="research-title" className="text-xl sm:text-2xl font-bold tracking-tight" data-testid="research-status">
-              {STATUS_LABEL[research.status]}
+    <div className="space-y-6" data-testid="research-panel">
+      {/* 1. Executive Summary Header */}
+      <section className={`rounded-2xl border p-5 sm:p-7 space-y-4 shadow-xs ${BANNER_META[research.status]}`}>
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="space-y-1.5 min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-mono font-bold border ${stateBadge.style}`}>
+                {stateBadge.label}
+              </span>
+              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-[var(--surface-0)]/80 text-[var(--ink-primary)] border border-[var(--border-light)]">
+                Confidence: {research.confidence}
+              </span>
+              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-mono bg-[var(--surface-0)]/80 text-[var(--ink-secondary)] border border-[var(--border-light)]">
+                {research.webSearchUsed ? `Web search (${research.sources.length} sources)` : "Submitted content only"}
+              </span>
+            </div>
+            <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--ink-primary)] break-words">
+              {primaryTitle}
             </h2>
-            <p className="text-xs opacity-85 mt-0.5">Based only on public verifiable sources and submitted materials.</p>
+            <p className="text-xs font-mono font-bold uppercase tracking-wider opacity-85" data-testid="research-status">
+              {STATUS_LABEL[research.status]}
+              {research.company.name ? ` · ${research.company.name}` : ""}
+            </p>
+          </div>
+
+          <div className="flex flex-col items-start sm:items-end gap-2">
+            <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono text-[var(--ink-secondary)]">
+              <span className="rounded-lg bg-[var(--surface-0)] px-2.5 py-1 border border-[var(--border-light)]">
+                {research.provider} / {research.model}
+              </span>
+              <span className="rounded-lg bg-[var(--surface-0)] px-2.5 py-1 border border-[var(--border-light)]">
+                {inspection.fromCache ? `Cached${ageText ? ` (${ageText})` : ""}` : "Fresh run"}
+              </span>
+            </div>
+            {onRefresh && (
+              <button
+                type="button"
+                onClick={onRefresh}
+                disabled={refreshing}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--surface-0)] border border-[var(--border-light)] px-3 py-1.5 text-xs font-semibold text-[var(--ink-primary)] hover:bg-[var(--surface-2)] disabled:opacity-50 transition-colors shadow-xs"
+              >
+                <RotateCw className={`w-3.5 h-3.5 ${refreshing ? "animate-spin" : ""}`} />
+                <span>{refreshing ? "Running fresh search…" : "Run fresh search"}</span>
+              </button>
+            )}
           </div>
         </div>
 
-        <p className="mt-4 max-w-4xl text-xs sm:text-sm leading-relaxed opacity-95">
+        <p className="text-sm sm:text-base leading-relaxed text-[var(--ink-primary)] font-medium">
           {research.summary}
         </p>
-      </div>
 
-      {/* Disclaimers & Prompt Injection Alert */}
-      <div className="rounded-xl border border-[var(--border-light)] bg-[var(--surface-accent)]/60 p-3.5 text-xs text-[var(--ink-secondary)] leading-relaxed">
-        <strong>Forensic disclaimer:</strong> This report is research support, not a legal certification. Always confirm through the company&apos;s verified public domain before paying anything or sharing government identification.
-      </div>
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-black/10 text-[11px] font-mono opacity-85">
+          <span>Signal-based research summary from bounded public-web sources — not an official endorsement or guarantee.</span>
+          {research.droppedUnsupportedFacts > 0 && (
+            <span>{research.droppedUnsupportedFacts} unverified statement(s) withheld</span>
+          )}
+        </div>
+      </section>
 
-      {research.promptInjectionDetected && (
-        <p role="note" className="rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-900 leading-relaxed font-mono">
-          <strong>Security note:</strong> The submitted text contained prompt injection instructions directed at an automated model. These directives were isolated as untrusted text and ignored.
-        </p>
+      {/* Partial / Missing-Evidence Alert if needed */}
+      {(research.reportState === "source_unavailable" || coverage?.budgetBlocked) && (
+        <div className="rounded-2xl border border-[var(--status-caution-border)] bg-[var(--status-caution-bg)] p-4 flex items-start gap-3 text-xs sm:text-sm text-[var(--status-caution-text)]">
+          <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+          <div className="space-y-1">
+            <p className="font-semibold">Limited external evidence retrieved</p>
+            <p>
+              {coverage?.budgetBlocked
+                ? coverage.budgetReason ?? "External web search quota was reached; only direct target checks ran."
+                : "The target link or external sources could not be fully fetched. Review missing evidence and next steps before sharing personal data."}
+            </p>
+          </div>
+        </div>
       )}
 
-      {/* Findings Breakdown Container */}
-      <div className="space-y-6 rounded-2xl border border-[var(--border-light)] bg-[var(--surface-0)] p-5 sm:p-7 shadow-xs">
-        <List
-          title="Verified facts (each tied to an external source)"
-          empty="No claims could be independently corroborated against a retrievable public registry."
-          items={research.facts.map((f) => {
-            const s = srcIndex.get(f.sourceId);
-            return (
-              <span key={f.statement}>
-                <span className="text-[var(--ink-primary)] font-medium">{f.statement}</span>{" "}
-                <span className="text-[var(--ink-muted)] font-mono text-[11px]">
-                  [{f.sourceId}{s ? `: ${new URL(s.url).hostname}` : ""}] &ldquo;{f.quote}&rdquo;
-                </span>
+      {/* 2 & 3 & 4: Structured Entity Cards (Company, Opportunity, Recruiter) */}
+      <section className="grid gap-4 md:grid-cols-3">
+        {/* Company Profile */}
+        <div className="rounded-2xl border border-[var(--border-light)] bg-[var(--surface-0)] p-5 space-y-3 shadow-xs">
+          <div className="flex items-center gap-2 border-b border-[var(--border-subtle)] pb-2.5">
+            <Building2 className="w-4 h-4 text-[var(--brand-primary)]" />
+            <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-[var(--ink-primary)]">Company profile</h3>
+          </div>
+          <div className="space-y-2 text-xs text-[var(--ink-secondary)]">
+            <p className="text-sm font-bold text-[var(--ink-primary)]">{research.company.name || "Not identified"}</p>
+            {research.company.websitePresence && (
+              <span className="inline-block rounded-md bg-[var(--surface-2)] px-2 py-0.5 font-mono text-[10px] font-semibold text-[var(--ink-primary)]">
+                {research.company.websitePresence.replace(/_/g, " ")}
               </span>
+            )}
+            {research.company.officialUrl ? (
+              <p className="break-all">
+                Official site:{" "}
+                <a
+                  href={research.company.officialUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-[var(--brand-primary)] hover:underline font-mono inline-flex items-center gap-1"
+                >
+                  <span>{research.company.officialUrl}</span>
+                  <ExternalLink className="w-3 h-3" />
+                </a>
+              </p>
+            ) : (
+              <p className="text-[var(--ink-muted)]">No corroborated official company site established.</p>
+            )}
+            {research.company.headquarters && <p>Location: {research.company.headquarters}</p>}
+            {research.company.industry && <p>Sector: {research.company.industry}</p>}
+            {research.company.registrationOrCorporateSignals && (
+              <p className="text-[11px] bg-[var(--canvas)] border border-[var(--border-subtle)] rounded-lg p-2">
+                {research.company.registrationOrCorporateSignals}
+              </p>
+            )}
+            {research.company.summary && <p className="leading-relaxed">{research.company.summary}</p>}
+          </div>
+        </div>
+
+        {/* Opportunity Profile */}
+        <div className="rounded-2xl border border-[var(--border-light)] bg-[var(--surface-0)] p-5 space-y-3 shadow-xs">
+          <div className="flex items-center gap-2 border-b border-[var(--border-subtle)] pb-2.5">
+            <Briefcase className="w-4 h-4 text-[var(--brand-primary)]" />
+            <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-[var(--ink-primary)]">Opportunity profile</h3>
+          </div>
+          <div className="space-y-2 text-xs text-[var(--ink-secondary)]">
+            <p className="text-sm font-bold text-[var(--ink-primary)]">{opportunity?.programName || research.role || "Role not specified"}</p>
+            {research.role && opportunity?.programName && <p>Role: {research.role}</p>}
+            {opportunity?.format && <p>Format: {opportunity.format}</p>}
+            {opportunity?.applicationChannel && <p>Channel: {opportunity.applicationChannel}</p>}
+            {opportunity?.compensationOrFeeSummary && <p>Compensation / Fee: {opportunity.compensationOrFeeSummary}</p>}
+            {opportunity?.accreditedBodyMentioned && (
+              <div className="rounded-lg bg-[var(--canvas)] border border-[var(--border-subtle)] p-2.5 space-y-1">
+                <p className="font-semibold text-[var(--ink-primary)]">
+                  Claimed affiliation: {opportunity.accreditedBodyMentioned}
+                </p>
+                <p className="font-mono text-[10px] uppercase text-[var(--ink-muted)]">
+                  Corroboration: {(opportunity.accreditationCorroboration ?? "unverified").replace(/_/g, " ")}
+                </p>
+              </div>
+            )}
+            {research.feeOrPaymentRequests.length > 0 && (
+              <div className="rounded-lg bg-[var(--status-risk-bg)] border border-[var(--status-risk-border)] p-2.5 text-[var(--status-risk-text)]">
+                <p className="font-bold text-[11px] uppercase font-mono">Payment / Fee Mentioned</p>
+                <ul className="list-disc pl-4 mt-1 space-y-0.5">
+                  {research.feeOrPaymentRequests.map((f) => <li key={f}>{f}</li>)}
+                </ul>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Recruiter & Communication */}
+        <div className="rounded-2xl border border-[var(--border-light)] bg-[var(--surface-0)] p-5 space-y-3 shadow-xs">
+          <div className="flex items-center gap-2 border-b border-[var(--border-subtle)] pb-2.5">
+            <UserCheck className="w-4 h-4 text-[var(--brand-primary)]" />
+            <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-[var(--ink-primary)]">Recruiter & channel</h3>
+          </div>
+          <div className="space-y-2 text-xs text-[var(--ink-secondary)]">
+            <p className="text-sm font-bold text-[var(--ink-primary)]">{research.recruiter.name || "Not identified"}</p>
+            <span className="inline-block rounded-md bg-[var(--surface-2)] px-2 py-0.5 font-mono text-[10px] font-semibold text-[var(--ink-primary)]">
+              {research.recruiter.corroboration.replace(/_/g, " ")}
+            </span>
+            {research.recruiter.channelType && (
+              <p className="font-mono text-[11px]">Channel type: {research.recruiter.channelType.replace(/_/g, " ")}</p>
+            )}
+            {research.recruiter.contact && <p className="break-all font-mono text-[11px]">{research.recruiter.contact}</p>}
+            {research.recruiter.notes && <p className="leading-relaxed">{research.recruiter.notes}</p>}
+          </div>
+        </div>
+      </section>
+
+      {/* 5. Website & Redirect Link Investigation */}
+      {linkTrace && linkTrace.submittedUrl && (
+        <section className="rounded-2xl border border-[var(--border-light)] bg-[var(--surface-0)] p-5 sm:p-6 space-y-4 shadow-xs" data-testid="link-investigation">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] pb-3">
+            <div className="flex items-center gap-2">
+              <Link2 className="w-4 h-4 text-[var(--brand-primary)]" />
+              <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-[var(--ink-primary)]">
+                Website & redirect investigation
+              </h3>
+            </div>
+            <div className="flex flex-wrap gap-2 text-[10px] font-mono font-bold">
+              {linkTrace.shortenerUsed && (
+                <span className="rounded-md bg-amber-50 text-amber-800 border border-amber-200 px-2 py-0.5">
+                  URL SHORTENER DETECTED
+                </span>
+              )}
+              {linkTrace.thirdPartyFormHosted && (
+                <span className="rounded-md bg-amber-50 text-amber-800 border border-amber-200 px-2 py-0.5">
+                  THIRD-PARTY FORM / PLATFORM
+                </span>
+              )}
+              <span className="rounded-md bg-[var(--surface-2)] text-[var(--ink-primary)] px-2 py-0.5 uppercase">
+                Alignment: {linkTrace.domainAlignment.replace(/_/g, " ")}
+              </span>
+            </div>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2 text-xs">
+            <div className="rounded-xl bg-[var(--canvas)] border border-[var(--border-light)] p-3.5 space-y-1">
+              <p className="font-mono text-[10px] uppercase font-bold text-[var(--ink-muted)]">Submitted URL</p>
+              <p className="font-mono text-[var(--ink-primary)] break-all">{linkTrace.submittedUrl}</p>
+            </div>
+            <div className="rounded-xl bg-[var(--canvas)] border border-[var(--border-light)] p-3.5 space-y-1">
+              <p className="font-mono text-[10px] uppercase font-bold text-[var(--ink-muted)]">Resolved Final Destination</p>
+              <p className="font-mono text-[var(--ink-primary)] break-all">{linkTrace.finalUrl || "Unavailable"}</p>
+              {linkTrace.pageTitle && <p className="text-[11px] text-[var(--ink-secondary)]">Title: {linkTrace.pageTitle}</p>}
+            </div>
+          </div>
+
+          {linkTrace.redirectChain.length > 0 && (
+            <div className="space-y-2">
+              <p className="font-mono text-[10px] uppercase font-bold text-[var(--ink-muted)]">Observed Redirect Chain</p>
+              <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono">
+                {linkTrace.redirectChain.map((hop, idx) => (
+                  <span key={`${hop.url}-${idx}`} className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--surface-1)] border border-[var(--border-light)] px-2.5 py-1">
+                    <span className="font-bold text-[var(--brand-primary)]">{hop.statusCode}</span>
+                    <span className="truncate max-w-[180px]">{hop.url}</span>
+                    <ArrowRight className="w-3 h-3 text-[var(--ink-muted)]" />
+                    <span className="font-semibold text-[var(--ink-primary)]">{hop.destinationHost}</span>
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {linkTrace.fetchStatus === "failed" && linkTrace.fetchError && (
+            <p className="text-xs text-[var(--status-caution-text)] font-mono">
+              Target retrieval note: {linkTrace.fetchError} ({linkTrace.fetchCode ?? "failed"})
+            </p>
+          )}
+        </section>
+      )}
+
+      {/* 6. Categorized Findings & Evidence Tabs */}
+      <section className="rounded-2xl border border-[var(--border-light)] bg-[var(--surface-0)] p-5 sm:p-6 space-y-5 shadow-xs">
+        <div className="flex gap-2 overflow-x-auto border-b border-[var(--border-light)] pb-px scrollbar-none" role="tablist" aria-label="Investigation findings categories">
+          {findingTabs.map((tab) => {
+            const active = findingTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setFindingTab(tab.id)}
+                className={`shrink-0 border-b-2 px-3 py-2 text-xs font-mono font-bold transition-colors -mb-px ${
+                  active
+                    ? "border-[var(--brand-primary)] text-[var(--brand-primary)]"
+                    : "border-transparent text-[var(--ink-muted)] hover:text-[var(--ink-primary)]"
+                }`}
+              >
+                {tab.label} ({tab.count})
+              </button>
             );
           })}
-        />
+        </div>
 
-        <div className="h-px bg-[var(--border-subtle)]" />
+        {findingTab === "facts" && (
+          <div className="space-y-3" data-testid="research-facts">
+            {research.facts.length === 0 ? (
+              <p className="text-xs text-[var(--ink-muted)] py-3">
+                No factual claims with matching verbatim source quotes were corroborated. Check the Claims, Caution Signals, and Sources tabs for full details.
+              </p>
+            ) : (
+              research.facts.map((f, idx) => {
+                const src = sourceTitleUrl(srcByKey, f);
+                return (
+                  <div key={`${f.statement}-${idx}`} className="rounded-xl border border-[var(--border-light)] bg-[var(--canvas)] p-4 space-y-2">
+                    <div className="flex items-start gap-2">
+                      <CheckCircle2 className="w-4 h-4 text-[var(--status-safe-text)] shrink-0 mt-0.5" />
+                      <p className="text-xs sm:text-sm font-semibold text-[var(--ink-primary)] leading-relaxed">{f.statement}</p>
+                    </div>
+                    <blockquote className="ml-6 rounded-lg bg-[var(--surface-0)] border-l-2 border-[var(--brand-primary)] px-3 py-2 text-xs font-mono text-[var(--ink-secondary)]">
+                      &ldquo;{f.quote}&rdquo;
+                    </blockquote>
+                    {src.url && (
+                      <div className="ml-6 flex items-center gap-2 text-[11px] font-mono text-[var(--ink-muted)]">
+                        <span>Source:</span>
+                        <a href={src.url} target="_blank" rel="noopener noreferrer" className="text-[var(--brand-primary)] hover:underline inline-flex items-center gap-1 break-all">
+                          <span>{src.host}</span>
+                          <ExternalLink className="w-3 h-3" />
+                        </a>
+                      </div>
+                    )}
+                  </div>
+                );
+              })
+            )}
+          </div>
+        )}
 
-        <List
-          title="Risk indicators identified"
-          items={research.riskIndicators.map((r) => `${SEV[r.severity]} severity · ${r.indicator} (${r.basis.replace(/_/g, " ")})`)}
-          empty="No high-risk indicators were detected in the reviewed materials."
-        />
+        {findingTab === "contradictions" && (
+          <div className="space-y-3">
+            {contradictions.length === 0 ? (
+              <p className="text-xs text-[var(--ink-muted)] py-3">No direct contradictions observed against retrieved public sources.</p>
+            ) : (
+              contradictions.map((c, idx) => (
+                <div key={idx} className="rounded-xl border border-[var(--status-risk-border)] bg-[var(--status-risk-bg)] p-4 space-y-1.5 text-xs">
+                  <p className="font-bold text-[var(--status-risk-text)]">Claim: {c.claim}</p>
+                  <p className="text-[var(--ink-primary)]">Observed conflict: {c.finding}</p>
+                  {c.sourceUrl && (
+                    <a href={c.sourceUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-mono text-[var(--brand-primary)] hover:underline">
+                      <span>Inspect source</span>
+                      <ExternalLink className="w-3 h-3" />
+                    </a>
+                  )}
+                </div>
+              ))
+            )}
+          </div>
+        )}
 
-        <div className="h-px bg-[var(--border-subtle)]" />
+        {findingTab === "risks" && (
+          <div className="space-y-3">
+            {research.riskIndicators.length === 0 ? (
+              <p className="text-xs text-[var(--ink-muted)] py-3">No explicit caution or fraud risk indicators extracted.</p>
+            ) : (
+              research.riskIndicators.map((r, idx) => {
+                const sv = SEV_META[r.severity] ?? SEV_META.moderate;
+                return (
+                  <div key={idx} className="rounded-xl border border-[var(--border-light)] bg-[var(--canvas)] p-4 flex items-start justify-between gap-3">
+                    <div className="space-y-1">
+                      <p className="text-xs sm:text-sm font-medium text-[var(--ink-primary)]">{r.indicator}</p>
+                      <p className="text-[11px] font-mono text-[var(--ink-muted)]">Basis: {r.basis.replace(/_/g, " ")}</p>
+                    </div>
+                    <span className={`shrink-0 rounded-md border px-2 py-0.5 text-[10px] font-mono font-bold uppercase ${sv.cls}`}>
+                      {sv.label}
+                    </span>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        )}
 
-        <List
-          title="Fee or financial payment demands"
-          items={research.feeOrPaymentRequests}
-          empty="No advance fees, equipment deposits, or training charges were found in the text."
-        />
+        {findingTab === "claims" && (
+          <div className="grid gap-4 sm:grid-cols-2 text-xs">
+            <div className="space-y-2">
+              <h4 className="font-mono font-bold uppercase text-[11px] text-[var(--ink-secondary)]">Submitted claims</h4>
+              {research.submittedClaims.length === 0 ? (
+                <p className="text-[var(--ink-muted)]">None listed.</p>
+              ) : (
+                <ul className="space-y-1.5 list-disc pl-4 text-[var(--ink-secondary)]">
+                  {research.submittedClaims.map((c) => <li key={c}>{c}</li>)}
+                </ul>
+              )}
+            </div>
+            <div className="space-y-2">
+              <h4 className="font-mono font-bold uppercase text-[11px] text-[var(--ink-secondary)]">Uncorroborated claims</h4>
+              {unverifiedClaims.length === 0 ? (
+                <p className="text-[var(--ink-muted)]">None highlighted separately.</p>
+              ) : (
+                <ul className="space-y-1.5 list-disc pl-4 text-[var(--ink-secondary)]">
+                  {unverifiedClaims.map((c) => <li key={c}>{c}</li>)}
+                </ul>
+              )}
+            </div>
+          </div>
+        )}
 
-        <div className="h-px bg-[var(--border-subtle)]" />
+        {findingTab === "inferences" && (
+          <div className="space-y-4 text-xs">
+            {research.inferences.length > 0 && (
+              <div className="space-y-2">
+                <h4 className="font-mono font-bold uppercase text-[11px] text-[var(--ink-secondary)]">Reasoned inferences</h4>
+                <div className="space-y-2">
+                  {research.inferences.map((inf, idx) => (
+                    <div key={idx} className="rounded-xl border border-[var(--border-light)] bg-[var(--canvas)] p-3.5 space-y-1">
+                      <p className="font-semibold text-[var(--ink-primary)]">{inf.statement}</p>
+                      <p className="font-mono text-[11px] text-[var(--ink-muted)]">Basis: {inf.basis}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <h4 className="font-mono font-bold uppercase text-[11px] text-[var(--ink-secondary)]">Open unknowns</h4>
+                <ul className="list-disc pl-4 space-y-1 text-[var(--ink-secondary)]">
+                  {research.unknowns.length ? research.unknowns.map((u) => <li key={u}>{u}</li>) : <li className="list-none text-[var(--ink-muted)]">None recorded.</li>}
+                </ul>
+              </div>
+              <div className="space-y-1.5">
+                <h4 className="font-mono font-bold uppercase text-[11px] text-[var(--ink-secondary)]">Missing evidence</h4>
+                <ul className="list-disc pl-4 space-y-1 text-[var(--ink-secondary)]">
+                  {research.missingEvidence.length ? research.missingEvidence.map((m) => <li key={m}>{m}</li>) : <li className="list-none text-[var(--ink-muted)]">None recorded.</li>}
+                </ul>
+              </div>
+            </div>
+          </div>
+        )}
+      </section>
 
-        <section className="space-y-1.5">
-          <h4 className="text-[11px] font-mono font-bold uppercase tracking-wider text-[var(--ink-primary)]">
-            Recruiter corroboration
-          </h4>
-          <p className="text-xs sm:text-sm text-[var(--ink-secondary)] leading-relaxed">
-            <span className="font-semibold text-[var(--ink-primary)]">
-              {research.recruiter.corroboration === "corroborated"
-                ? "Corroborated"
-                : research.recruiter.corroboration === "not_corroborated"
-                ? "Not corroborated"
-                : "Not checked"}
-            </span>
-            {research.recruiter.name ? ` · Recruiter: ${research.recruiter.name}` : ""}
-            {research.recruiter.notes ? `. ${research.recruiter.notes}` : ""}
-          </p>
-        </section>
-
-        <div className="h-px bg-[var(--border-subtle)]" />
-
-        <List title="Claims made in the submission (unverified)" items={research.submittedClaims} />
-        <List title="System inferences" items={research.inferences.map((i) => `${i.statement} (basis: ${i.basis})`)} />
-        <List title="Unknown or unverified aspects" items={research.unknowns} />
-        <List title="Missing evidence" items={research.missingEvidence} />
-        <List title="Recommended follow-up actions" items={research.nextSteps} />
-      </div>
-
-      {/* Verified Sources Card */}
-      <div className="space-y-4 rounded-2xl border border-[var(--border-light)] bg-[var(--surface-0)] p-5 sm:p-7 shadow-xs">
-        <div className="flex items-center justify-between border-b border-[var(--border-subtle)] pb-2.5">
-          <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-[var(--ink-primary)]">
-            Corroboration Sources ({research.sources.length})
-          </h3>
-          <span className="text-[10px] font-mono text-[var(--ink-muted)]">Public Evidence</span>
+      {/* 7. Sources Reviewed */}
+      <section className="rounded-2xl border border-[var(--border-light)] bg-[var(--surface-0)] p-5 sm:p-6 space-y-4 shadow-xs" data-testid="research-sources">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] pb-3">
+          <div className="flex items-center gap-2">
+            <Globe className="w-4 h-4 text-[var(--brand-primary)]" />
+            <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-[var(--ink-primary)]">
+              Sources reviewed ({research.sources.length})
+            </h3>
+          </div>
+          <span className="text-[11px] font-mono text-[var(--ink-muted)]">
+            {research.sources.filter((s) => s.retrievalOutcome === "retrieved").length} retrieved full pages
+          </span>
         </div>
 
         {research.sources.length === 0 ? (
-          <p className="text-xs font-mono text-[var(--ink-muted)]">
-            No external source was retrieved
-            {research.pageRetrieval.attempted && !research.pageRetrieval.ok
-              ? " (the submitted page could not be reached or robot access was blocked)"
-              : ""}
-            . Findings above are based on the submitted text only.
-          </p>
+          <p className="text-xs text-[var(--ink-muted)]">No external public web pages could be retrieved for this run.</p>
         ) : (
-          <ul className="space-y-3">
-            {research.sources.map((s) => (
-              <li
-                key={s.id}
-                className="rounded-xl border border-[var(--border-light)] bg-[var(--canvas)] p-3.5 text-xs space-y-1.5"
-                data-testid="research-source"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <p className="font-bold text-[var(--ink-primary)] font-mono">{s.id} · {s.title}</p>
-                  <span className="text-[10px] font-mono text-[var(--ink-muted)]">
-                    {s.origin === "retrieved_page" ? "Internyra fetch" : "Search provider"}
-                  </span>
-                </div>
-                <a
-                  href={s.url}
-                  target="_blank"
-                  rel="noopener noreferrer nofollow"
-                  className="inline-flex items-center gap-1 break-all text-[var(--brand-primary)] hover:underline font-mono text-[11px]"
-                >
-                  <span>{s.url}</span>
-                  <ExternalLink className="h-3 w-3 shrink-0" aria-hidden="true" />
-                </a>
-                <p className="text-[11px] font-mono text-[var(--ink-muted)]">
-                  Retrieved {formatDateTime(s.retrievedAt)}
-                </p>
-                {s.excerpt && (
-                  <blockquote className="mt-1 border-l-2 border-[var(--brand-primary)] pl-2.5 text-[11px] font-mono text-[var(--ink-secondary)] italic">
-                    &ldquo;{s.excerpt}&rdquo;
-                  </blockquote>
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
-        {research.droppedUnsupportedFacts > 0 && (
-          <p className="text-[11px] font-mono text-[var(--ink-muted)] pt-2 border-t border-[var(--border-subtle)]">
-            {research.droppedUnsupportedFacts} statement(s) were removed because they lacked verifiable citations.
-          </p>
-        )}
-      </div>
+          <div className="space-y-3">
+            {research.sources.map((s, idx) => {
+              const tier = TIER_META[s.trustTier ?? (s.origin === "retrieved_page" ? 2 : 3)];
+              return (
+                <div key={`${s.url}-${idx}`} className="rounded-xl border border-[var(--border-light)] bg-[var(--canvas)] p-4 space-y-2 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2 min-w-0">
+                      <span className={`rounded-md border px-2 py-0.5 font-mono text-[10px] font-bold ${tier.badge}`}>
+                        {tier.label}
+                      </span>
+                      {s.anecdotal && (
+                        <span className="rounded-md bg-amber-50 text-amber-800 border border-amber-200 px-2 py-0.5 font-mono text-[10px]">
+                          Anecdotal — uncorroborated
+                        </span>
+                      )}
+                      {s.retrievalOutcome && (
+                        <span className="rounded-md bg-[var(--surface-2)] px-2 py-0.5 font-mono text-[10px] text-[var(--ink-secondary)]">
+                          {s.retrievalOutcome.replace(/_/g, " ")}
+                          {s.httpStatus ? ` · HTTP ${s.httpStatus}` : ""}
+                        </span>
+                      )}
+                    </div>
+                    <span className="font-mono text-[10px] text-[var(--ink-muted)]">
+                      {s.origin.replace(/_/g, " ")}
+                    </span>
+                  </div>
 
-      {/* Model & Provenance Details */}
-      <dl
-        className="grid gap-x-6 gap-y-3 rounded-2xl border border-[var(--border-light)] bg-[var(--surface-0)] p-5 text-xs shadow-xs sm:grid-cols-2 font-mono"
-        data-testid="research-provenance"
-      >
-        <div>
-          <dt className="font-bold uppercase text-[10px] text-[var(--ink-muted)]">Processing Model</dt>
-          <dd className="mt-0.5 text-[var(--ink-primary)]">
-            {inspection.fromCache ? "Cached record, originally by " : ""}
-            {ranWith}
-          </dd>
-        </div>
-        <div>
-          <dt className="font-bold uppercase text-[10px] text-[var(--ink-muted)]">Routing Strategy</dt>
-          <dd className="mt-0.5 text-[var(--ink-primary)]">
-            {(inspection.providerStrategy ?? "unknown").replace(/_/g, " ")}
-            {inspection.fallbackOccurred ? ` · fallback used (${inspection.fallbackReason ?? "provider error"})` : ""}
-          </dd>
-        </div>
-        <div>
-          <dt className="font-bold uppercase text-[10px] text-[var(--ink-muted)]">Live Web Retrieval</dt>
-          <dd className="mt-0.5 text-[var(--ink-primary)]">
-            {inspection.fromCache
-              ? "Reused from cache"
-              : inspection.webSearchUsed
-              ? "Executed by provider"
-              : "Disabled"}
-          </dd>
-        </div>
-        <div>
-          <dt className="font-bold uppercase text-[10px] text-[var(--ink-muted)]">Page Scraper Status</dt>
-          <dd className="mt-0.5 text-[var(--ink-primary)]">
-            {research.pageRetrieval.attempted
-              ? research.pageRetrieval.ok
-                ? "Retrieved successfully"
-                : `Failed (${research.pageRetrieval.reason ?? "unavailable"})`
-              : "No URL submitted"}
-          </dd>
-        </div>
-        <div>
-          <dt className="font-bold uppercase text-[10px] text-[var(--ink-muted)]">Execution Timestamp</dt>
-          <dd className="mt-0.5 text-[var(--ink-primary)]">
-            {formatDateTime(research.researchedAt)}
-            {inspection.researchMs ? ` · ${(inspection.researchMs / 1000).toFixed(1)}s latency` : ""}
-          </dd>
-        </div>
-        <div>
-          <dt className="font-bold uppercase text-[10px] text-[var(--ink-muted)]">Engine Specification</dt>
-          <dd className="mt-0.5 text-[var(--ink-primary)]">
-            schema v{research.schemaVersion} · prompt v{research.promptVersion}
-          </dd>
-        </div>
-      </dl>
-    </section>
+                  <p className="font-semibold text-[var(--ink-primary)] break-words">{s.title}</p>
+                  {s.excerpt && <p className="text-[var(--ink-secondary)] leading-relaxed line-clamp-3">{s.excerpt}</p>}
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                    <a
+                      href={s.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 font-mono text-[11px] text-[var(--brand-primary)] hover:underline break-all"
+                    >
+                      <span>{s.url}</span>
+                      <ExternalLink className="w-3 h-3 shrink-0" />
+                    </a>
+                    {s.domain && <span className="font-mono text-[10px] text-[var(--ink-muted)]">{s.domain}</span>}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      {/* 8. Research Coverage & Limitations (Expandable) */}
+      <section className="rounded-2xl border border-[var(--border-light)] bg-[var(--surface-0)] overflow-hidden shadow-xs">
+        <button
+          type="button"
+          onClick={() => setCoverageOpen((o) => !o)}
+          aria-expanded={coverageOpen}
+          className="w-full px-5 sm:px-6 py-4 flex items-center justify-between text-left hover:bg-[var(--surface-1)] transition-colors"
+        >
+          <div className="flex items-center gap-2">
+            <HelpCircle className="w-4 h-4 text-[var(--brand-primary)]" />
+            <span className="text-xs font-mono font-bold uppercase tracking-wider text-[var(--ink-primary)]">
+              Research coverage, queries & limitations
+            </span>
+          </div>
+          {coverageOpen ? <ChevronUp className="w-4 h-4 text-[var(--ink-muted)]" /> : <ChevronDown className="w-4 h-4 text-[var(--ink-muted)]" />}
+        </button>
+        {coverageOpen && (
+          <div className="px-5 sm:px-6 pb-5 pt-2 border-t border-[var(--border-subtle)] space-y-4 text-xs text-[var(--ink-secondary)]">
+            {coverage ? (
+              <>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 font-mono">
+                  <div className="rounded-xl bg-[var(--canvas)] p-3 border border-[var(--border-subtle)]">
+                    <p className="text-[10px] text-[var(--ink-muted)] uppercase">Search executed</p>
+                    <p className="font-bold text-[var(--ink-primary)] mt-0.5">{coverage.webSearchExecuted ? "Yes" : "No"}</p>
+                  </div>
+                  <div className="rounded-xl bg-[var(--canvas)] p-3 border border-[var(--border-subtle)]">
+                    <p className="text-[10px] text-[var(--ink-muted)] uppercase">Queries run</p>
+                    <p className="font-bold text-[var(--ink-primary)] mt-0.5">{coverage.queriesExecuted.length}</p>
+                  </div>
+                  <div className="rounded-xl bg-[var(--canvas)] p-3 border border-[var(--border-subtle)]">
+                    <p className="text-[10px] text-[var(--ink-muted)] uppercase">Pages fetched</p>
+                    <p className="font-bold text-[var(--ink-primary)] mt-0.5">{coverage.pagesRetrieved} / {coverage.pagesAttempted}</p>
+                  </div>
+                  <div className="rounded-xl bg-[var(--canvas)] p-3 border border-[var(--border-subtle)]">
+                    <p className="text-[10px] text-[var(--ink-muted)] uppercase">Fallback</p>
+                    <p className="font-bold text-[var(--ink-primary)] mt-0.5">{coverage.fallbackUsed ? coverage.fallbackReason ?? "Yes" : "No"}</p>
+                  </div>
+                </div>
+
+                {coverage.queriesExecuted.length > 0 && (
+                  <div className="space-y-1.5">
+                    <p className="font-mono font-bold text-[10px] uppercase text-[var(--ink-muted)]">Search queries executed</p>
+                    <ul className="space-y-1 font-mono text-[11px]">
+                      {coverage.queriesExecuted.map((q) => <li key={q} className="rounded bg-[var(--canvas)] px-2.5 py-1 border border-[var(--border-subtle)]">{q}</li>)}
+                    </ul>
+                  </div>
+                )}
+
+                {coverage.inaccessibleSources.length > 0 && (
+                  <div className="space-y-1.5">
+                    <p className="font-mono font-bold text-[10px] uppercase text-[var(--ink-muted)]">Inaccessible or disallowed sources</p>
+                    <ul className="space-y-1 font-mono text-[11px]">
+                      {coverage.inaccessibleSources.map((x) => (
+                        <li key={x.url} className="rounded bg-[var(--canvas)] px-2.5 py-1 border border-[var(--border-subtle)] break-all">
+                          {x.url} — {x.reason}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                {coverage.notCheckedAreas.length > 0 && (
+                  <div className="space-y-1.5">
+                    <p className="font-mono font-bold text-[10px] uppercase text-[var(--ink-muted)]">What could not be checked</p>
+                    <ul className="list-disc pl-4 space-y-1">
+                      {coverage.notCheckedAreas.map((a) => <li key={a}>{a}</li>)}
+                    </ul>
+                  </div>
+                )}
+              </>
+            ) : (
+              <p className="text-[var(--ink-muted)]">Generated under report schema v{research.schemaVersion}.</p>
+            )}
+          </div>
+        )}
+      </section>
+
+      {/* 9. Next Recommended Actions */}
+      {research.nextSteps.length > 0 && (
+        <section className="rounded-2xl border border-[var(--border-light)] bg-[var(--surface-0)] p-5 sm:p-6 space-y-3 shadow-xs">
+          <div className="flex items-center gap-2">
+            <ShieldAlert className="w-4 h-4 text-[var(--brand-primary)]" />
+            <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-[var(--ink-primary)]">
+              Recommended next actions
+            </h3>
+          </div>
+          <ol className="space-y-2 list-decimal pl-5 text-xs sm:text-sm text-[var(--ink-secondary)] leading-relaxed">
+            {research.nextSteps.map((step) => <li key={step}>{step}</li>)}
+          </ol>
+          <p className="text-[11px] font-mono text-[var(--ink-muted)] flex items-center gap-1.5 pt-2 border-t border-[var(--border-subtle)]">
+            <Lock className="w-3 h-3 shrink-0" />
+            <span>Private to your Internyra account; operations telemetry is visible to system administrators.</span>
+          </p>
+        </section>
+      )}
+    </div>
   );
 }

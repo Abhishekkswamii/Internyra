@@ -32,23 +32,40 @@ export async function GET(req: Request): Promise<Response> {
   try {
     await store.recordAudit({ adminUid: admin.uid, action: `admin.read.${view}` }, new Date().toISOString());
     if (view === "overview") {
-      const [counts, usage] = await Promise.all([store.adminCounts(), store.adminUsageTotals()]);
+      const [countsRes, usageRes] = await Promise.allSettled([store.adminCounts(), store.adminUsageTotals()]);
+      const counts = countsRes.status === "fulfilled"
+        ? countsRes.value
+        : { users: null, inspections: null, byStatus: {}, partial: true, unavailable: ["counts"] };
+      const usage = usageRes.status === "fulfilled"
+        ? usageRes.value
+        : {
+            cache: { hit: null, miss: null, refresh: null, error: null },
+            providers: { gemini: null, openai: null },
+            fallbacks: null,
+            rateLimited: null,
+            partial: true,
+            unavailable: ["usage"],
+          };
+      const unavailable = [...(counts.unavailable ?? []), ...(usage.unavailable ?? [])];
+      const partial = Boolean(counts.partial || usage.partial || unavailable.length > 0);
       // Booleans only: what is configured, never any value.
       const p = configuredProviders();
       const redis = getRedisClient() ? await pingRedis() : { configured: false, ok: false };
+      const cfg = getServerConfig();
       const ai = {
-        enabled: getServerConfig().AI_INSPECTIONS_ENABLED && p.providers.length > 0,
+        enabled: cfg.AI_INSPECTIONS_ENABLED && p.providers.length > 0,
         geminiConfigured: p.geminiConfigured,
         openaiConfigured: p.openaiConfigured,
         webSearchEnabled: p.webSearch,
         strategy: strategyFor(p.providers, p.geminiConfigured),
       };
-      return jsonResponse({ counts, usage, redisConfigured: redis.configured, redisReachable: redis.ok, ai }, 200, requestId);
+      return jsonResponse({ counts, usage, partial, unavailable, redisConfigured: redis.configured, redisReachable: redis.ok, ai, requestId }, 200, requestId);
     }
     if (view === "users") return jsonResponse(await store.adminListUsers(limit, cursor), 200, requestId);
     if (view === "inspections") return jsonResponse(await store.adminListInspections(limit, cursor), 200, requestId);
     return jsonResponse(await store.adminListUsage(limit, cursor), 200, requestId);
-  } catch {
-    return errorResponse(503, "STORAGE_UNAVAILABLE", "Could not load admin data right now.", requestId);
+  } catch (err) {
+    const code = err instanceof Error && err.name ? err.name : "STORAGE_UNAVAILABLE";
+    return errorResponse(503, "STORAGE_UNAVAILABLE", `Could not load admin ${view} right now (${code}).`, requestId);
   }
 }

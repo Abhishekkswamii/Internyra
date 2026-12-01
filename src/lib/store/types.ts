@@ -22,6 +22,15 @@ export interface SafeError {
   code: string;
   message: string;
   retryable: boolean;
+  stage?: string;
+  correlationId?: string;
+}
+
+export interface StageTimelineEntry {
+  stage: string;
+  status: "started" | "completed" | "failed" | "skipped";
+  at: string;
+  detail?: string;
 }
 
 export interface InspectionVersions {
@@ -47,6 +56,11 @@ export interface InspectionRecord {
   fallbackReason?: string;
   webSearchUsed?: boolean;
   fromCache?: boolean;
+  cacheAgeSeconds?: number;
+  cacheUnavailable?: boolean;
+  correlationId?: string;
+  stageTimeline?: StageTimelineEntry[];
+  searchQueriesExecuted?: string[];
   researchMs?: number;
   attempts: number;
   error?: SafeError;
@@ -99,9 +113,20 @@ export interface UserSummary {
 }
 
 export interface AdminCounts {
-  users: number;
-  inspections: number;
-  byStatus: Record<string, number>;
+  users: number | null;
+  inspections: number | null;
+  byStatus: Record<string, number | null>;
+  partial?: boolean;
+  unavailable?: string[];
+}
+
+export interface AdminUsageTotals {
+  cache: Record<string, number | null>;
+  providers: Record<string, number | null>;
+  fallbacks: number | null;
+  rateLimited: number | null;
+  partial?: boolean;
+  unavailable?: string[];
 }
 
 export class StorageUnavailableError extends Error {
@@ -134,6 +159,7 @@ export interface InspectionStore {
   adminCounts(): Promise<AdminCounts>;
   adminListUsers(limit: number, cursor?: string | null): Promise<Page<UserSummary>>;
   adminListInspections(limit: number, cursor?: string | null): Promise<Page<InspectionRecord>>;
+  getInspectionByIdAdmin(id: string): Promise<InspectionRecord | null>;
   adminListUsage(limit: number, cursor?: string | null): Promise<Page<UsageEvent & { id: string; timestamp: string }>>;
-  adminUsageTotals(): Promise<{ cache: Record<string, number>; providers: Record<string, number>; fallbacks: number; rateLimited: number }>;
+  adminUsageTotals(): Promise<AdminUsageTotals>;
 }

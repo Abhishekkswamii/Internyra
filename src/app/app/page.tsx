@@ -258,6 +258,8 @@ function DashboardContent() {
                     </div>
                     <p className="text-xs text-[var(--ink-muted)] font-mono pl-9 truncate">
                       {i.inputType === "link" ? "URL Target" : "Recruiter Message"} · {formatDate(i.createdAt)} · {displaySub}
+                      {i.research?.sources ? ` · ${i.research.sources.length} source(s)` : ""}
+                      {i.fromCache ? " · Cached" : ""}
                     </p>
                   </div>
 

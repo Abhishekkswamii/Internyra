@@ -27,16 +27,23 @@ type View = "overview" | "users" | "inspections" | "ai" | "health" | "usage";
 
 interface Overview {
   counts: {
-    users: number;
-    inspections: number;
-    byStatus: Record<string, number>;
+    users: number | null;
+    inspections: number | null;
+    byStatus: Record<string, number | null>;
+    partial?: boolean;
+    unavailable?: string[];
   };
   usage: {
-    cache: Record<string, number>;
-    providers: Record<string, number>;
-    fallbacks: number;
-    rateLimited: number;
+    cache: Record<string, number | null>;
+    providers: Record<string, number | null>;
+    fallbacks: number | null;
+    rateLimited: number | null;
+    partial?: boolean;
+    unavailable?: string[];
   };
+  partial?: boolean;
+  unavailable?: string[];
+  requestId?: string;
   redisConfigured: boolean;
   redisReachable: boolean;
   ai: {
@@ -268,8 +275,9 @@ export default function AdminPage() {
       )
     : insp.items;
 
-  const totalCompleted = overview?.counts.byStatus.completed ?? 0;
-  const totalFailed = overview?.counts.byStatus.failed ?? 0;
+  const totalCompleted = overview?.counts.byStatus.completed ?? null;
+  const totalFailed = overview?.counts.byStatus.failed ?? null;
+  const fmtMetric = (v: number | null | undefined): string | number => (typeof v === "number" ? v : "Unavailable");
 
   return (
     <div className="space-y-8 animate-fade-in pb-12">
@@ -322,35 +330,45 @@ export default function AdminPage() {
       {/* VIEW 1: OVERVIEW */}
       {view === "overview" && overview && (
         <div className="space-y-8" data-testid="admin-overview">
+          {overview.partial && (
+            <div role="status" className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900 space-y-1">
+              <p className="font-semibold">Some overview counters are currently unavailable.</p>
+              <p className="font-mono text-[11px]">
+                Unavailable metrics: {(overview.unavailable ?? []).join(", ") || "partial query failure"}
+                {overview.requestId ? ` · Request: ${overview.requestId}` : ""}
+              </p>
+            </div>
+          )}
+
           {/* Real Metrics Grid */}
           <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
             <DashboardMetricCard
               label="Registered students"
-              value={overview.counts.users}
+              value={fmtMetric(overview.counts.users)}
               sublabel="Active Firebase accounts"
               icon={Users}
               variant="neutral"
             />
             <DashboardMetricCard
               label="Total inspections"
-              value={overview.counts.inspections}
+              value={fmtMetric(overview.counts.inspections)}
               sublabel="Firestore records"
               icon={FileSearch}
               variant="brand"
             />
             <DashboardMetricCard
               label="Completed reports"
-              value={totalCompleted}
+              value={fmtMetric(totalCompleted)}
               sublabel="Finished inspections"
               icon={CheckCircle2}
               variant="safe"
             />
             <DashboardMetricCard
               label="Failed / Cautions"
-              value={totalFailed}
+              value={fmtMetric(totalFailed)}
               sublabel="Terminated / Uncorroborated"
               icon={AlertTriangle}
-              variant={totalFailed > 0 ? "risk" : "neutral"}
+              variant={typeof totalFailed === "number" && totalFailed > 0 ? "risk" : "neutral"}
             />
           </div>
 
@@ -392,14 +410,14 @@ export default function AdminPage() {
                 head={["Telemetry metric", "Count (recorded events)"]}
                 empty="No events recorded"
                 rows={[
-                  ["Gemini analyses", overview.usage.providers.gemini ?? 0],
-                  ["OpenAI analyses", overview.usage.providers.openai ?? 0],
-                  ["Fallback executions", overview.usage.fallbacks],
-                  ["Rate-limit encounters", overview.usage.rateLimited],
-                  ["Cache hits", overview.usage.cache.hit ?? 0],
-                  ["Cache misses", overview.usage.cache.miss ?? 0],
-                  ["Cache refreshes", overview.usage.cache.refresh ?? 0],
-                  ["Cache errors", overview.usage.cache.error ?? 0],
+                  ["Gemini analyses", fmtMetric(overview.usage.providers.gemini)],
+                  ["OpenAI analyses", fmtMetric(overview.usage.providers.openai)],
+                  ["Fallback executions", fmtMetric(overview.usage.fallbacks)],
+                  ["Rate-limit encounters", fmtMetric(overview.usage.rateLimited)],
+                  ["Cache hits", fmtMetric(overview.usage.cache.hit)],
+                  ["Cache misses", fmtMetric(overview.usage.cache.miss)],
+                  ["Cache refreshes", fmtMetric(overview.usage.cache.refresh)],
+                  ["Cache errors", fmtMetric(overview.usage.cache.error)],
                 ]}
               />
             </div>
@@ -512,16 +530,23 @@ export default function AdminPage() {
           {/* Desktop Table View */}
           <div className="hidden md:block">
             <Table
-              head={["Timestamp", "Type", "Target", "Status", "Finding", "Engine", "Actions"]}
+              head={["Timestamp", "Type", "Target / Company", "Status", "Finding", "Engine", "Actions"]}
               empty="No inspections have been recorded yet."
               rows={filteredInspections.map((i) => [
                 formatDateTime(i.createdAt),
                 <span key="type" className="uppercase font-mono text-[10px] bg-[var(--surface-2)] px-1.5 py-0.5 rounded">
                   {i.inputType}
                 </span>,
-                <span key="targ" className="truncate max-w-[200px] block" title={i.submission.url ?? "Pasted message"}>
-                  {i.submission.url ?? `Message (${i.submission.textLength ?? 0} chars)`}
-                </span>,
+                <div key="targ" className="min-w-0 max-w-[240px]">
+                  <p className="truncate font-semibold text-[var(--ink-primary)]" title={i.research?.company.name ?? i.submission.claimedCompany ?? i.submission.url ?? i.id}>
+                    {i.research?.company.name ?? i.submission.claimedCompany ?? i.submission.url ?? `Message (${i.submission.textLength ?? 0} chars)`}
+                  </p>
+                  {i.submission.url && (
+                    <p className="truncate text-[11px] font-mono text-[var(--ink-muted)]" title={i.submission.url}>
+                      {i.submission.url}
+                    </p>
+                  )}
+                </div>,
                 <StatusBadge key="st" inspectionStatus={i.status} size="sm" />,
                 i.research?.status ? (
                   <StatusBadge key="rs" researchStatus={i.research.status} size="sm" />
@@ -529,14 +554,14 @@ export default function AdminPage() {
                   "—"
                 ),
                 <span key="prov" className="text-[11px] font-mono text-[var(--ink-muted)]">
-                  {i.provider ? `${i.provider}${i.fallbackOccurred ? " (fallback)" : ""}` : "local"}
+                  {i.provider ? `${i.provider}${i.fromCache ? " · cache" : ""}${i.fallbackOccurred ? " (fb)" : ""}` : "local"}
                 </span>,
                 <Link
                   key="act"
-                  href={`/app/reports/${encodeURIComponent(i.id)}`}
+                  href={`/app/admin/reports/${encodeURIComponent(i.id)}`}
                   className="inline-flex items-center gap-1 text-[var(--brand-primary)] hover:underline font-bold text-xs"
                 >
-                  <span>Open</span>
+                  <span>Inspect report</span>
                   <ExternalLink className="w-3 h-3" />
                 </Link>,
               ])}
@@ -553,13 +578,13 @@ export default function AdminPage() {
               filteredInspections.map((i) => (
                 <MobileDataCard
                   key={i.id}
-                  title={i.submission.url ?? `Message (${i.submission.textLength ?? 0} chars)`}
-                  subtitle={i.submission.claimedCompany ?? i.id}
-                  href={`/app/reports/${encodeURIComponent(i.id)}`}
+                  title={i.research?.company.name ?? i.submission.claimedCompany ?? i.submission.url ?? `Message (${i.submission.textLength ?? 0} chars)`}
+                  subtitle={i.submission.url ?? i.id}
+                  href={`/app/admin/reports/${encodeURIComponent(i.id)}`}
                   tag={<StatusBadge inspectionStatus={i.status} size="sm" />}
                   metadata={[
                     { label: "Date", value: formatDateTime(i.createdAt) },
-                    { label: "Finding", value: i.research?.status ? i.research.status.replace(/_/g, " ") : "Pending" },
+                    { label: "Finding", value: i.research?.status ? i.research.status.replace(/_/g, " ") : i.error?.code ?? "Pending" },
                   ]}
                 />
               ))

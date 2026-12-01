@@ -4,6 +4,7 @@ import { getFirestoreAdmin } from "@/lib/firebase/admin";
 import {
   StorageUnavailableError,
   type AdminCounts,
+  type AdminUsageTotals,
   type AuditEvent,
   type BeginRunResult,
   type InspectionRecord,
@@ -187,15 +188,32 @@ export class FirestoreStore implements InspectionStore {
 
   async adminCounts(): Promise<AdminCounts> {
     const db = this.db();
-    const [users, inspections, ...statuses] = await Promise.all([
-      db.collection("users").count().get(),
-      db.collectionGroup("inspections").count().get(),
-      ...(["pending_auth", "queued", "running", "completed", "failed"] as const).map((s) => db.collectionGroup("inspections").where("status", "==", s).count().get()),
-    ]);
-    const names = ["pending_auth", "queued", "running", "completed", "failed"];
-    const byStatus: Record<string, number> = {};
-    statuses.forEach((s, i) => (byStatus[names[i]] = s.data().count));
-    return { users: users.data().count, inspections: inspections.data().count, byStatus };
+    const names = ["pending_auth", "queued", "running", "completed", "failed"] as const;
+    const queries = [
+      { key: "users", run: () => db.collection("users").count().get() },
+      { key: "inspections", run: () => db.collectionGroup("inspections").count().get() },
+      ...names.map((s) => ({
+        key: `status:${s}`,
+        run: () => db.collectionGroup("inspections").where("status", "==", s).count().get(),
+      })),
+    ];
+    const settled = await Promise.allSettled(queries.map((q) => q.run()));
+    const unavailable: string[] = [];
+    const readCount = (idx: number): number | null => {
+      const res = settled[idx];
+      if (res.status === "fulfilled") return res.value.data().count;
+      unavailable.push(queries[idx].key);
+      return null;
+    };
+    const users = readCount(0);
+    const inspections = readCount(1);
+    const byStatus: Record<string, number | null> = {};
+    names.forEach((s, i) => {
+      byStatus[s] = readCount(i + 2);
+    });
+    return unavailable.length > 0
+      ? { users, inspections, byStatus, partial: true, unavailable }
+      : { users, inspections, byStatus };
   }
 
   async adminListUsers(limit: number, cursor?: string | null): Promise<Page<UserSummary>> {
@@ -222,6 +240,23 @@ export class FirestoreStore implements InspectionStore {
     return { items, nextCursor: snap.docs.length > limit && last ? encodeCursor(last.createdAt) : null };
   }
 
+  async getInspectionByIdAdmin(id: string): Promise<InspectionRecord | null> {
+    const db = this.db();
+    const sanitize = (r: InspectionRecord): InspectionRecord => ({
+      ...r,
+      submission: { ...r.submission, text: undefined },
+    });
+    const job = await db.collection("inspectionJobs").doc(id).get().catch(() => null);
+    const ownerUid = job?.exists ? (job.data()?.ownerUid as string | undefined) : undefined;
+    if (ownerUid) {
+      const rec = await this.getInspection(ownerUid, id);
+      if (rec) return sanitize(rec);
+    }
+    const groupSnap = await db.collectionGroup("inspections").where("id", "==", id).limit(1).get();
+    if (groupSnap.empty) return null;
+    return sanitize(groupSnap.docs[0].data() as InspectionRecord);
+  }
+
   async adminListUsage(limit: number, cursor?: string | null) {
     let q = this.db().collection("usageEvents").orderBy("timestamp", "desc");
     if (cursor) q = q.startAfter(cursor);
@@ -231,15 +266,33 @@ export class FirestoreStore implements InspectionStore {
     return { items, nextCursor: snap.docs.length > limit && last ? last.timestamp : null };
   }
 
-  async adminUsageTotals() {
+  async adminUsageTotals(): Promise<AdminUsageTotals> {
     const db = this.db();
-    const count = async (field: string, value: string | boolean) => (await db.collection("usageEvents").where(field, "==", value).count().get()).data().count;
-    const [hit, miss, refresh, err, fb, rl] = await Promise.all([
-      count("cacheEvent", "hit"), count("cacheEvent", "miss"), count("cacheEvent", "refresh"), count("cacheEvent", "error"),
-      count("fallback", true), count("type", "rate_limit"),
+    const safeCount = async (key: string, fn: () => Promise<number>): Promise<[string, number | null]> => {
+      try {
+        return [key, await fn()];
+      } catch {
+        return [key, null];
+      }
+    };
+    const [hit, miss, refresh, err, fb, rl, gem, oai] = await Promise.all([
+      safeCount("cache.hit", async () => (await db.collection("usageEvents").where("cacheEvent", "==", "hit").count().get()).data().count),
+      safeCount("cache.miss", async () => (await db.collection("usageEvents").where("cacheEvent", "==", "miss").count().get()).data().count),
+      safeCount("cache.refresh", async () => (await db.collection("usageEvents").where("cacheEvent", "==", "refresh").count().get()).data().count),
+      safeCount("cache.error", async () => (await db.collection("usageEvents").where("cacheEvent", "==", "error").count().get()).data().count),
+      safeCount("fallbacks", async () => (await db.collection("usageEvents").where("fallback", "==", true).count().get()).data().count),
+      safeCount("rateLimited", async () => (await db.collection("usageEvents").where("type", "==", "rate_limit").count().get()).data().count),
+      safeCount("provider.gemini", async () => (await db.collection("usageEvents").where("type", "==", "research").where("provider", "==", "gemini").count().get()).data().count),
+      safeCount("provider.openai", async () => (await db.collection("usageEvents").where("type", "==", "research").where("provider", "==", "openai").count().get()).data().count),
     ]);
-    const providers: Record<string, number> = {};
-    for (const p of ["gemini", "openai"]) providers[p] = (await db.collection("usageEvents").where("type", "==", "research").where("provider", "==", p).count().get()).data().count;
-    return { cache: { hit, miss, refresh, error: err }, providers, fallbacks: fb, rateLimited: rl };
+    const results = [hit, miss, refresh, err, fb, rl, gem, oai];
+    const unavailable = results.filter(([, v]) => v === null).map(([k]) => k);
+    return {
+      cache: { hit: hit[1], miss: miss[1], refresh: refresh[1], error: err[1] },
+      providers: { gemini: gem[1], openai: oai[1] },
+      fallbacks: fb[1],
+      rateLimited: rl[1],
+      ...(unavailable.length > 0 ? { partial: true, unavailable } : {}),
+    };
   }
 }

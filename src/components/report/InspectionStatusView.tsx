@@ -84,13 +84,30 @@ export function InspectionStatusView({
             <div className="grid place-items-center w-10 h-10 rounded-xl bg-[var(--status-risk-bg)] border border-[var(--status-risk-border)] text-[var(--status-risk-text)] shrink-0">
               <AlertCircle className="h-5 w-5" aria-hidden="true" />
             </div>
-            <div className="space-y-1">
+            <div className="space-y-1.5">
               <h1 className="text-lg font-bold text-[var(--ink-primary)]">The inspection did not complete</h1>
               <p className="text-xs sm:text-sm text-[var(--ink-secondary)] leading-relaxed">
                 {inspection.error?.message ?? "Something went wrong during analysis."}
               </p>
+              <div className="flex flex-wrap items-center gap-2 pt-1 text-[11px] font-mono text-[var(--ink-muted)]">
+                {inspection.error?.stage && (
+                  <span className="rounded bg-[var(--surface-2)] px-2 py-0.5">
+                    Stage: {inspection.error.stage.replace(/_/g, " ")}
+                  </span>
+                )}
+                {inspection.error?.code && (
+                  <span className="rounded bg-[var(--surface-2)] px-2 py-0.5">
+                    Code: {inspection.error.code}
+                  </span>
+                )}
+                {inspection.error?.correlationId && (
+                  <span className="rounded bg-[var(--surface-2)] px-2 py-0.5">
+                    Ref: {inspection.error.correlationId}
+                  </span>
+                )}
+              </div>
               <p className="text-xs font-mono text-[var(--ink-muted)] pt-1">
-                No uncorroborated claim was saved as a finding.
+                No uncorroborated claim was saved as a finding. Use Try again to re-run from scratch.
               </p>
             </div>
           </div>

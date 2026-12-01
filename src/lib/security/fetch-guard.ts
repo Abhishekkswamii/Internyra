@@ -1,3 +1,4 @@
+import { createHash } from "crypto";
 import * as dns from "dns/promises";
 import * as dnsCb from "dns";
 import { Agent, fetch as undiciFetch } from "undici";
@@ -13,16 +14,39 @@ export type FetchFailureCode =
   | "too_many_redirects"
   | "network";
 
+export interface RedirectHop {
+  url: string;
+  statusCode: number;
+  destinationHost: string;
+}
+
 export interface SafeFetchResult {
   ok: boolean;
   /** Stable, safe category. Raw network errors are never surfaced to clients. */
   code?: FetchFailureCode;
   finalUrl?: string;
+  redirectChain?: RedirectHop[];
   statusCode?: number;
   contentType?: string;
+  contentHash?: string;
   text?: string;
   title?: string;
   error?: string;
+}
+
+const SENSITIVE_PARAM_RE = /(token|secret|auth|sig|signature|pass|pwd|otp|email|phone|session|cookie|credential|api[-_]?key)/i;
+
+/** Redacts sensitive query parameters while preserving harmless campaign/form parameters. */
+export function redactSensitiveUrlParams(rawUrl: string): string {
+  try {
+    const u = new URL(rawUrl);
+    for (const key of [...u.searchParams.keys()]) {
+      if (SENSITIVE_PARAM_RE.test(key)) u.searchParams.set(key, "[REDACTED]");
+    }
+    return u.toString();
+  } catch {
+    return rawUrl;
+  }
 }
 
 const MAX_REDIRECTS = 3;
@@ -160,6 +184,7 @@ function getAgent(): Agent {
 export interface FetchOptions {
   timeoutMs?: number;
   maxBytes?: number;
+  maxRedirects?: number;
   /** Test seam; production always uses the pinned undici agent. */
   fetchImpl?: (url: string, init: RequestInit) => Promise<Response>;
   respectRobots?: boolean;
@@ -210,6 +235,7 @@ export async function robotsAllows(url: URL, fetchImpl: NonNullable<FetchOptions
 export async function safeFetchUrl(initialUrl: string, options: FetchOptions = {}): Promise<SafeFetchResult> {
   const timeoutMs = options.timeoutMs ?? TIMEOUT_MS;
   const maxBytes = options.maxBytes ?? MAX_BODY_BYTES;
+  const maxRedirects = Math.min(Math.max(options.maxRedirects ?? MAX_REDIRECTS, 0), 5);
   const doFetch =
     options.fetchImpl ??
     ((url: string, init: RequestInit) =>
@@ -217,13 +243,37 @@ export async function safeFetchUrl(initialUrl: string, options: FetchOptions = {
 
   let currentUrl = initialUrl;
   let hops = 0;
+  const redirectChain: RedirectHop[] = [];
+  const visited = new Set<string>();
+  const robotsCheckedHosts = new Set<string>();
 
-  while (hops <= MAX_REDIRECTS) {
+  while (hops <= maxRedirects) {
+    if (visited.has(currentUrl)) {
+      return { ok: false, code: "too_many_redirects", redirectChain, error: "Redirect loop detected." };
+    }
+    visited.add(currentUrl);
+
     const check = await validateSafeDestination(currentUrl);
-    if (!check.safe || !check.urlObj) return { ok: false, code: "blocked_destination", error: check.error || "Blocked unsafe destination." };
+    if (!check.safe || !check.urlObj) {
+      return {
+        ok: false,
+        code: "blocked_destination",
+        redirectChain: redirectChain.length ? redirectChain : undefined,
+        error: check.error || "Blocked unsafe destination.",
+      };
+    }
 
-    if (options.respectRobots !== false && hops === 0 && !(await robotsAllows(check.urlObj, doFetch, timeoutMs))) {
-      return { ok: false, code: "robots_disallowed", error: "The site's robots.txt does not allow automated access." };
+    if (options.respectRobots !== false && !robotsCheckedHosts.has(check.urlObj.host)) {
+      robotsCheckedHosts.add(check.urlObj.host);
+      if (!(await robotsAllows(check.urlObj, doFetch, timeoutMs))) {
+        return {
+          ok: false,
+          code: "robots_disallowed",
+          finalUrl: redactSensitiveUrlParams(currentUrl),
+          redirectChain: redirectChain.length ? redirectChain : undefined,
+          error: "The site's robots.txt does not allow automated access.",
+        };
+      }
     }
 
     const controller = new AbortController();
@@ -238,31 +288,79 @@ export async function safeFetchUrl(initialUrl: string, options: FetchOptions = {
 
       if ([301, 302, 303, 307, 308].includes(response.status)) {
         clearTimeout(timer);
+        await response.body?.cancel().catch(() => {});
         const location = response.headers.get("location");
-        if (!location) return { ok: false, code: "http_error", statusCode: response.status, error: "Redirect without a location." };
+        if (!location) {
+          return {
+            ok: false,
+            code: "http_error",
+            statusCode: response.status,
+            redirectChain: redirectChain.length ? redirectChain : undefined,
+            error: "Redirect without a location.",
+          };
+        }
+        let resolvedNext: string;
+        try {
+          resolvedNext = new URL(location, currentUrl).toString();
+        } catch {
+          return { ok: false, code: "blocked_destination", redirectChain, error: "Invalid redirect URL." };
+        }
+        let nextHost = "";
+        try {
+          nextHost = new URL(resolvedNext).hostname.toLowerCase();
+        } catch {}
+        redirectChain.push({
+          url: redactSensitiveUrlParams(currentUrl),
+          statusCode: response.status,
+          destinationHost: nextHost,
+        });
         hops++;
-        if (hops > MAX_REDIRECTS) return { ok: false, code: "too_many_redirects", error: "Too many redirects." };
-        currentUrl = new URL(location, currentUrl).toString();
+        if (hops > maxRedirects) {
+          return { ok: false, code: "too_many_redirects", redirectChain, error: "Too many redirects." };
+        }
+        currentUrl = resolvedNext;
         continue;
       }
 
       if (!response.ok) {
         clearTimeout(timer);
-        return { ok: false, code: "http_error", statusCode: response.status, error: `HTTP ${response.status}` };
+        await response.body?.cancel().catch(() => {});
+        return {
+          ok: false,
+          code: "http_error",
+          finalUrl: redactSensitiveUrlParams(currentUrl),
+          redirectChain: redirectChain.length ? redirectChain : undefined,
+          statusCode: response.status,
+          error: `HTTP ${response.status}`,
+        };
       }
 
       const contentType = (response.headers.get("content-type") || "").toLowerCase();
       if (!ALLOWED_CONTENT_TYPES.some((t) => contentType.includes(t))) {
         clearTimeout(timer);
         await response.body?.cancel().catch(() => {});
-        return { ok: false, code: "unsupported_type", statusCode: response.status, contentType, error: "Unsupported content type." };
+        return {
+          ok: false,
+          code: "unsupported_type",
+          finalUrl: redactSensitiveUrlParams(currentUrl),
+          redirectChain: redirectChain.length ? redirectChain : undefined,
+          statusCode: response.status,
+          contentType,
+          error: "Unsupported content type.",
+        };
       }
 
       const declared = Number(response.headers.get("content-length") ?? "0");
       if (declared > maxBytes) {
         clearTimeout(timer);
         await response.body?.cancel().catch(() => {});
-        return { ok: false, code: "too_large", error: "Response too large." };
+        return {
+          ok: false,
+          code: "too_large",
+          finalUrl: redactSensitiveUrlParams(currentUrl),
+          redirectChain: redirectChain.length ? redirectChain : undefined,
+          error: "Response too large.",
+        };
       }
 
       const reader = response.body?.getReader();
@@ -280,21 +378,99 @@ export async function safeFetchUrl(initialUrl: string, options: FetchOptions = {
           if (total > maxBytes) {
             clearTimeout(timer);
             await reader.cancel().catch(() => {});
-            return { ok: false, code: "too_large", error: "Response too large." };
+            return {
+              ok: false,
+              code: "too_large",
+              finalUrl: redactSensitiveUrlParams(currentUrl),
+              redirectChain: redirectChain.length ? redirectChain : undefined,
+              error: "Response too large.",
+            };
           }
           chunks.push(value);
         }
       }
       clearTimeout(timer);
-      const { title, text } = sanitizeHtmlText(Buffer.concat(chunks).toString("utf-8"));
-      return { ok: true, finalUrl: currentUrl, statusCode: response.status, contentType, title, text };
+      const rawHtml = Buffer.concat(chunks).toString("utf-8");
+      const { title, text } = sanitizeHtmlText(rawHtml);
+      const contentHash = createHash("sha256").update(text || rawHtml).digest("hex").slice(0, 24);
+      return {
+        ok: true,
+        finalUrl: redactSensitiveUrlParams(currentUrl),
+        redirectChain: redirectChain.length ? redirectChain : undefined,
+        statusCode: response.status,
+        contentType,
+        contentHash,
+        title,
+        text,
+      };
     } catch (err: unknown) {
       clearTimeout(timer);
-      if ((err as { name?: string })?.name === "AbortError") return { ok: false, code: "timeout", error: "Timed out." };
+      if ((err as { name?: string })?.name === "AbortError") {
+        return { ok: false, code: "timeout", redirectChain: redirectChain.length ? redirectChain : undefined, error: "Timed out." };
+      }
       const code = (err as { cause?: { code?: string }; code?: string })?.cause?.code ?? (err as { code?: string })?.code;
-      if (code === "EBLOCKED") return { ok: false, code: "blocked_destination", error: "Blocked unsafe destination." };
-      return { ok: false, code: "network", error: "Network request failed." };
+      if (code === "EBLOCKED") {
+        return { ok: false, code: "blocked_destination", redirectChain: redirectChain.length ? redirectChain : undefined, error: "Blocked unsafe destination." };
+      }
+      return { ok: false, code: "network", redirectChain: redirectChain.length ? redirectChain : undefined, error: "Network request failed." };
     }
   }
-  return { ok: false, code: "too_many_redirects", error: "Redirect chain limit reached." };
+  return { ok: false, code: "too_many_redirects", redirectChain: redirectChain.length ? redirectChain : undefined, error: "Redirect chain limit reached." };
+}
+
+/**
+ * Safely follows redirects only (using HEAD/GET aborting body) with full SSRF validation on every hop.
+ * Used to unwrap grounding redirect links (such as Gemini vertexaisearch redirect URLs) to their real destination.
+ */
+export async function resolveSafeRedirectUrl(
+  initialUrl: string,
+  options: { timeoutMs?: number; maxRedirects?: number; fetchImpl?: FetchOptions["fetchImpl"] } = {}
+): Promise<{ ok: boolean; finalUrl?: string; redirectChain?: RedirectHop[]; error?: string }> {
+  const timeoutMs = options.timeoutMs ?? 4500;
+  const maxRedirects = Math.min(Math.max(options.maxRedirects ?? 4, 0), 5);
+  const doFetch =
+    options.fetchImpl ??
+    ((url: string, init: RequestInit) =>
+      undiciFetch(url, { ...init, dispatcher: getAgent() } as unknown as Parameters<typeof undiciFetch>[1]) as unknown as Promise<Response>);
+
+  let currentUrl = initialUrl;
+  const redirectChain: RedirectHop[] = [];
+  const visited = new Set<string>();
+
+  for (let hops = 0; hops <= maxRedirects; hops++) {
+    if (visited.has(currentUrl)) return { ok: false, error: "Redirect loop detected." };
+    visited.add(currentUrl);
+    const check = await validateSafeDestination(currentUrl);
+    if (!check.safe) return { ok: false, error: check.error || "Blocked unsafe destination." };
+
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+    try {
+      const res = await doFetch(currentUrl, {
+        method: "GET",
+        signal: ctrl.signal,
+        redirect: "manual",
+        headers: { "User-Agent": USER_AGENT, Accept: "text/html,*/*;q=0.8" },
+      });
+      clearTimeout(timer);
+      await res.body?.cancel().catch(() => {});
+      if ([301, 302, 303, 307, 308].includes(res.status)) {
+        const loc = res.headers.get("location");
+        if (!loc) return { ok: true, finalUrl: redactSensitiveUrlParams(currentUrl), redirectChain };
+        const nextUrl = new URL(loc, currentUrl).toString();
+        let nextHost = "";
+        try {
+          nextHost = new URL(nextUrl).hostname.toLowerCase();
+        } catch {}
+        redirectChain.push({ url: redactSensitiveUrlParams(currentUrl), statusCode: res.status, destinationHost: nextHost });
+        currentUrl = nextUrl;
+        continue;
+      }
+      return { ok: true, finalUrl: redactSensitiveUrlParams(currentUrl), redirectChain };
+    } catch {
+      clearTimeout(timer);
+      return { ok: false, error: "Redirect resolution failed." };
+    }
+  }
+  return { ok: false, error: "Too many redirects." };
 }

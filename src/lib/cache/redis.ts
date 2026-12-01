@@ -66,7 +66,7 @@ export function createCacheFingerprint(parts: CacheKeyParts): string {
 
 /** Time-sensitive job listings go stale faster than a fixed message. */
 export function freshnessSeconds(kind: string): number {
-  return kind === "link" ? 6 * 3600 : 24 * 3600;
+  return kind === "link" ? 12 * 3600 : 24 * 3600;
 }
 
 // ---------- analysis cache ----------
@@ -200,4 +200,161 @@ export async function pingRedis(): Promise<{ configured: boolean; ok: boolean }>
   } catch {
     return { configured: true, ok: false };
   }
+}
+
+// ---------- layer 1: page retrieval cache (PII-free public pages, 4h TTL) ----------
+
+export interface CachedPageData {
+  finalUrl: string;
+  title?: string;
+  text: string;
+  statusCode?: number;
+  contentHash?: string;
+  cachedAt: string;
+}
+
+export function pageCacheKey(rawUrl: string): string {
+  const normalized = normalizeInspectionUrl(rawUrl);
+  const hash = createHash("sha256").update(normalized).digest("hex");
+  return `internyra:page:v1:${hash}`;
+}
+
+export async function getCachedPage(rawUrl: string): Promise<CachedPageData | null> {
+  const redis = getRedisClient();
+  if (!redis) return null;
+  try {
+    return (await redis.get<CachedPageData>(pageCacheKey(rawUrl))) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export async function setCachedPage(rawUrl: string, value: Omit<CachedPageData, "cachedAt">, ttlSeconds = 4 * 3600): Promise<void> {
+  const redis = getRedisClient();
+  if (!redis) return;
+  try {
+    await redis.set(pageCacheKey(rawUrl), { ...value, cachedAt: new Date().toISOString() }, { ex: ttlSeconds });
+  } catch {}
+}
+
+// ---------- layer 2: company search cache (public sources, 18h TTL) ----------
+
+export interface CachedCompanySearchData {
+  notes: string;
+  queriesExecuted: string[];
+  citations: { url: string; title?: string; snippet?: string; publishedAt?: string; query?: string }[];
+  model?: string;
+  cachedAt: string;
+}
+
+export function companyCacheKey(companyKey: string): string {
+  const hash = createHash("sha256").update(companyKey.trim().toLowerCase()).digest("hex");
+  return `internyra:company:v1:${hash}`;
+}
+
+export async function getCachedCompanySearch(companyKey: string): Promise<CachedCompanySearchData | null> {
+  const redis = getRedisClient();
+  if (!redis || !companyKey.trim()) return null;
+  try {
+    return (await redis.get<CachedCompanySearchData>(companyCacheKey(companyKey))) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export async function setCachedCompanySearch(
+  companyKey: string,
+  value: Omit<CachedCompanySearchData, "cachedAt">,
+  ttlSeconds = 18 * 3600
+): Promise<void> {
+  const redis = getRedisClient();
+  if (!redis || !companyKey.trim()) return;
+  try {
+    await redis.set(companyCacheKey(companyKey), { ...value, cachedAt: new Date().toISOString() }, { ex: ttlSeconds });
+  } catch {}
+}
+
+// ---------- search budget guard ----------
+
+export interface SearchBudgetResult {
+  allowed: boolean;
+  dailyCount: number;
+  monthlyCount: number;
+  dailyLimit: number;
+  monthlyLimit: number;
+  reason?: string;
+  scope: "redis" | "local";
+}
+
+export async function checkAndConsumeSearchBudget(dailyLimit: number, monthlyLimit: number): Promise<SearchBudgetResult> {
+  const now = new Date();
+  const day = now.toISOString().slice(0, 10);
+  const month = now.toISOString().slice(0, 7);
+  const dailyKey = `internyra:budget:search:day:${day}`;
+  const monthlyKey = `internyra:budget:search:month:${month}`;
+  const redis = getRedisClient();
+
+  if (redis) {
+    try {
+      const res = await redis
+        .pipeline()
+        .incr(dailyKey)
+        .expire(dailyKey, 86400, "NX")
+        .incr(monthlyKey)
+        .expire(monthlyKey, 32 * 86400, "NX")
+        .exec<[number, number, number, number]>();
+      const dailyCount = res[0];
+      const monthlyCount = res[2];
+      if (dailyCount > dailyLimit) {
+        return {
+          allowed: false,
+          dailyCount,
+          monthlyCount,
+          dailyLimit,
+          monthlyLimit,
+          reason: "Daily web search quota limit reached.",
+          scope: "redis",
+        };
+      }
+      if (monthlyCount > monthlyLimit) {
+        return {
+          allowed: false,
+          dailyCount,
+          monthlyCount,
+          dailyLimit,
+          monthlyLimit,
+          reason: "Monthly web search quota limit reached.",
+          scope: "redis",
+        };
+      }
+      return { allowed: true, dailyCount, monthlyCount, dailyLimit, monthlyLimit, scope: "redis" };
+    } catch {
+      // fall through to local memory guard
+    }
+  }
+
+  const ts = now.getTime();
+  const bump = (key: string, ttlMs: number) => {
+    let w = memoryWindows.get(key);
+    if (!w || w.resetAt <= ts) {
+      w = { count: 0, resetAt: ts + ttlMs };
+      memoryWindows.set(key, w);
+    }
+    w.count += 1;
+    return w.count;
+  };
+  const dailyCount = bump(dailyKey, 86400 * 1000);
+  const monthlyCount = bump(monthlyKey, 32 * 86400 * 1000);
+  if (dailyCount > dailyLimit || monthlyCount > monthlyLimit) {
+    return {
+      allowed: false,
+      dailyCount,
+      monthlyCount,
+      dailyLimit,
+      monthlyLimit,
+      reason: dailyCount > dailyLimit ? "Daily web search quota limit reached." : "Monthly web search quota limit reached.",
+      scope: "local",
+    };
+  }
+  return { allowed: true, dailyCount, monthlyCount, dailyLimit, monthlyLimit, scope: "local" };
 }
