@@ -42,9 +42,9 @@ env:
     value: "false"
     availability: [RUNTIME]
 
-  # Kill switch. Stays "false" until a provider key is installed AND smoke-tested (npm run smoke:ai).
+  # Kill switch enabled after Secret Manager, Gemini, OpenAI, and Redis passed live runtime checks.
   - variable: AI_INSPECTIONS_ENABLED
-    value: "false"
+    value: "true"
     availability: [RUNTIME]
 
   # Secrets in Google Secret Manager (RUNTIME only; never exposed to browser or build).
