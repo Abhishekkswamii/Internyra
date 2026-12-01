@@ -52,10 +52,10 @@ const coerceNullableString = (max: number) =>
   }, z.string().max(max).nullable());
 
 const FactInputSchema = z.object({
-  statement: coerceTrimmedString(320),
-  sourceUrl: z.string().url().max(500).optional(),
+  statement: coerceTrimmedString(450),
+  sourceUrl: z.string().url().max(600).optional(),
   sourceId: z.string().max(40).optional(),
-  quote: coerceTrimmedString(450),
+  quote: coerceTrimmedString(700),
 });
 
 const InferenceInputSchema = z.object({
@@ -121,7 +121,7 @@ export const ModelOutputSchema = z.object({
   nextSteps: coerceStringList(10, 260).default([]),
   status: z.enum(["suspicious_indicators_found", "needs_caution", "insufficient_evidence", "no_major_red_flags_found"]),
   confidence: z.enum(["low", "moderate", "high"]).default("low"),
-  summary: z.string().min(10).max(1_000),
+  summary: z.preprocess((v) => (typeof v === "string" ? v.trim().slice(0, 1_400) : v), z.string().min(10).max(1_400)),
 });
 
 export type ModelOutput = z.infer<typeof ModelOutputSchema>;
@@ -150,8 +150,8 @@ export const RetrievalOutcomeSchema = z.enum([
 
 export const ResearchSourceSchema = z.object({
   id: z.string().max(40).optional(),
-  url: z.string().url().max(500),
-  title: z.string().max(220),
+  url: z.string().url().max(1_000),
+  title: z.preprocess((v) => (typeof v === "string" ? v.trim().slice(0, 220) : v), z.string().max(220)),
   origin: z.enum(["retrieved_page", "provider_search", "submitted"]),
   retrievedAt: z.string(),
   category: SourceCategorySchema.optional(),
@@ -162,7 +162,7 @@ export const ResearchSourceSchema = z.object({
   httpStatus: z.number().int().optional(),
   retrievalOutcome: RetrievalOutcomeSchema.optional(),
   contentHash: z.string().max(64).optional(),
-  excerpt: z.string().max(480).optional(),
+  excerpt: z.preprocess((v) => (typeof v === "string" ? v.trim().slice(0, 480) : v), z.string().max(480)).optional(),
   searchQueries: z.array(z.string().max(180)).max(8).optional(),
   anecdotal: z.boolean().optional(),
 });

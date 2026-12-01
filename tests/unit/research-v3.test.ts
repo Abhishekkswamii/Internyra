@@ -21,7 +21,7 @@ import {
   type GenerateRequest,
   type GenerateResult,
 } from "@/lib/research/types";
-import { redactSensitiveUrlParams, safeFetchUrl } from "@/lib/security/fetch-guard";
+import { redactSensitiveUrlParams, robotsAllows, safeFetchUrl } from "@/lib/security/fetch-guard";
 import { setStoreForTests } from "@/lib/store";
 import { bearer, installFakeAuth, jsonReq } from "../helpers/auth";
 import { FakeRedis } from "../helpers/fake-redis";
@@ -118,6 +118,10 @@ describe("Redirect tracking and URL sanitization", () => {
     expect(loopRes.ok).toBe(false);
     expect(loopRes.code).toBe("too_many_redirects");
     expect(redactSensitiveUrlParams("https://example.com/a?auth=xyz&page=2")).toBe("https://example.com/a?auth=%5BREDACTED%5D&page=2");
+    const googleRobots = "User-agent: *\nAllow: /forms\nDisallow: /\n";
+    const robotsFn = (async () => new Response(googleRobots, { status: 200 })) as never;
+    expect(await robotsAllows(new URL("http://93.184.216.34/forms/d/e/1/viewform"), robotsFn, 500)).toBe(true);
+    expect(await robotsAllows(new URL("http://93.184.216.34/private"), robotsFn, 500)).toBe(false);
   });
 });
 

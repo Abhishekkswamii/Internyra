@@ -190,7 +190,7 @@ export interface FetchOptions {
   respectRobots?: boolean;
 }
 
-/** Minimal robots.txt check: honours Disallow for "*" and our own agent token. Missing robots.txt allows. */
+/** Minimal RFC-9309 robots.txt check supporting Allow and Disallow longest-match precedence. Missing robots.txt allows. */
 export async function robotsAllows(url: URL, fetchImpl: NonNullable<FetchOptions["fetchImpl"]>, timeoutMs: number): Promise<boolean> {
   try {
     const robotsUrl = `${url.protocol}//${url.host}/robots.txt`;
@@ -202,10 +202,12 @@ export async function robotsAllows(url: URL, fetchImpl: NonNullable<FetchOptions
     clearTimeout(timer);
     if (!res.ok) return true;
     const body = (await res.text()).slice(0, 64 * 1024);
-    let applies = false;
-    const wildcardDisallow: string[] = [];
-    const ownDisallow: string[] = [];
-    let ownSeen = false;
+
+    type Rule = { allow: boolean; prefix: string; wildcardSuffix: boolean };
+    let currentGroup: "none" | "wildcard" | "own" = "none";
+    const wildcardRules: Rule[] = [];
+    const ownRules: Rule[] = [];
+
     for (const rawLine of body.split(/\r?\n/)) {
       const line = rawLine.replace(/#.*/, "").trim();
       const m = /^([a-z-]+)\s*:\s*(.*)$/i.exec(line);
@@ -214,15 +216,34 @@ export async function robotsAllows(url: URL, fetchImpl: NonNullable<FetchOptions
       const value = m[2].trim();
       if (field === "user-agent") {
         const ua = value.toLowerCase();
-        applies = ua === "*" || ua === "internyrabot";
-        if (ua === "internyrabot") ownSeen = true;
-      } else if (field === "disallow" && applies && value) {
-        (ownSeen ? ownDisallow : wildcardDisallow).push(value);
+        if (ua === "internyrabot") currentGroup = "own";
+        else if (ua === "*") currentGroup = "wildcard";
+        else if (currentGroup !== "own") currentGroup = "none";
+      } else if ((field === "disallow" || field === "allow") && currentGroup !== "none" && value) {
+        const rule: Rule = {
+          allow: field === "allow",
+          prefix: value.replace(/\*$/, ""),
+          wildcardSuffix: value.endsWith("*"),
+        };
+        (currentGroup === "own" ? ownRules : wildcardRules).push(rule);
       }
     }
-    const rules = ownDisallow.length ? ownDisallow : wildcardDisallow;
+
+    const rules = ownRules.length ? ownRules : wildcardRules;
     const path = url.pathname + url.search;
-    return !rules.some((r) => (r === "/" ? true : path.startsWith(r.replace(/\*$/, ""))));
+    let bestLen = -1;
+    let bestAllow = true;
+    for (const r of rules) {
+      if (!r.prefix) continue;
+      const matched = r.prefix === "/" ? path.startsWith("/") : path.startsWith(r.prefix);
+      if (!matched) continue;
+      const len = r.prefix.length;
+      if (len > bestLen || (len === bestLen && r.allow)) {
+        bestLen = len;
+        bestAllow = r.allow;
+      }
+    }
+    return bestAllow;
   } catch {
     return true;
   }

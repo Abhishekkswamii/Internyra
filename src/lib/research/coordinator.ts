@@ -377,7 +377,7 @@ export async function runResearch(input: ResearchInput, deps: Deps): Promise<Res
         user: userPrompt,
         webSearch: useLegacyWebSearch,
         timeoutMs: deps.timeoutMs,
-        maxOutputTokens: 2_600,
+        maxOutputTokens: 4_096,
         jsonSchema: useLegacyWebSearch ? undefined : REPORT_JSON_SCHEMA,
       });
 
@@ -422,10 +422,10 @@ export async function runResearch(input: ResearchInput, deps: Deps): Promise<Res
         if (validationErr instanceof ResearchError && validationErr.code === "INVALID_OUTPUT" && typeof p.search === "function") {
           const repaired = await p.generate({
             system: SYSTEM_PROMPT,
-            user: `${userPrompt}\n\nIMPORTANT CORRECTION: Your previous reply failed schema validation (${validationErr.message}). Return ONLY one valid JSON object where submittedClaims, unknowns, feeOrPaymentRequests, missingEvidence, and nextSteps are arrays of plain strings (never objects).`,
+            user: `${userPrompt}\n\nIMPORTANT CORRECTION: Your previous reply failed schema validation (${validationErr.message}). Return ONLY one valid JSON object where submittedClaims, unknowns, feeOrPaymentRequests, missingEvidence, and nextSteps are arrays of plain strings (never objects). Keep prose concise.`,
             webSearch: false,
             timeoutMs: deps.timeoutMs,
-            maxOutputTokens: 2_600,
+            maxOutputTokens: 4_096,
             jsonSchema: REPORT_JSON_SCHEMA,
           });
           const report = buildReport({

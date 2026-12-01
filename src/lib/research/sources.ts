@@ -153,7 +153,8 @@ export interface BuildReportArgs {
 export function buildReport(args: BuildReportArgs): ResearchReport {
   const parsed = ModelOutputSchema.safeParse(extractJson(args.rawText));
   if (!parsed.success) {
-    throw new ResearchError("INVALID_OUTPUT", "The model output did not match the report schema.", true, "validation");
+    const paths = parsed.error.issues.slice(0, 4).map((i) => `${i.path.join(".") || "root"}:${i.code}`).join(",");
+    throw new ResearchError("INVALID_OUTPUT", `The model output did not match the report schema (${paths}).`, true, "validation");
   }
   const m: ModelOutput = parsed.data;
 
