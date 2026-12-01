@@ -5,6 +5,7 @@ import { getConfiguredCorroborationProviders } from "@/lib/engine/corroboration"
 import { ENGINE_VERSION, RULESET_VERSION } from "@/lib/engine/version";
 import { acquireLock, createCacheFingerprint, deleteCachedAnalysis, freshnessSeconds, getCachedAnalysis, releaseLock, setCachedAnalysis, type CacheEvent } from "@/lib/cache/redis";
 import { getServerConfig } from "@/lib/config/env";
+import { logEvent } from "@/lib/server/http";
 import { runResearch, strategyFor, strategyId, type Deps } from "@/lib/research/coordinator";
 import { configuredProviders } from "@/lib/research/providers";
 import { PROMPT_VERSION, REPORT_SCHEMA_VERSION, ResearchError, ResearchReportSchema, type ResearchReport } from "@/lib/research/types";
@@ -155,7 +156,9 @@ export async function runInspection(uid: string, id: string, opts: { refresh?: b
     }
 
     const done = now();
-    const submission = { ...rec.submission, textLength: rec.submission.text?.length ?? rec.submission.textLength, textHash: rec.submission.text ? createHash("sha256").update(rec.submission.text).digest("hex").slice(0, 16) : rec.submission.textHash };
+    const { text: _omittedText, ...submissionBase } = rec.submission;
+    void _omittedText;
+    const submission = { ...submissionBase, textLength: rec.submission.text?.length ?? rec.submission.textLength, textHash: rec.submission.text ? createHash("sha256").update(rec.submission.text).digest("hex").slice(0, 16) : rec.submission.textHash };
     await store.finishRun(uid, id, {
       status: "completed",
       case: caseResult,
@@ -181,6 +184,13 @@ export async function runInspection(uid: string, id: string, opts: { refresh?: b
     const finished = await store.getInspection(uid, id);
     return { outcome: "completed", record: finished ?? { ...rec, status: "completed" } };
   } catch (err) {
+    if (!(err instanceof ResearchError)) {
+      logEvent("inspection.internal_error", {
+        inspectionId: id,
+        name: err instanceof Error ? err.name : typeof err,
+        code: (err as { code?: unknown })?.code ? String((err as { code?: unknown }).code) : undefined,
+      });
+    }
     const safe = toSafeError(err);
     const failedAt = now();
     await store.finishRun(uid, id, { status: "failed", error: safe, updatedAt: failedAt, researchMs: Date.now() - started }).catch(() => {});

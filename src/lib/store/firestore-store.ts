@@ -112,7 +112,10 @@ export class FirestoreStore implements InspectionStore {
       if (rec.status !== "queued" && rec.status !== "failed" && rec.status !== "running") return { ok: false, reason: "not_runnable" };
       const lease = new Date(new Date(now).getTime() + leaseMs).toISOString();
       const next: InspectionRecord = { ...rec, status: "running", startedAt: now, updatedAt: now, leaseExpiresAt: lease, attempts: (rec.attempts ?? 0) + 1, error: undefined };
-      tx.update(ref, strip({ status: "running", startedAt: now, updatedAt: now, leaseExpiresAt: lease, attempts: next.attempts, error: FieldValue.delete() }));
+      tx.update(ref, {
+        ...strip({ status: "running", startedAt: now, updatedAt: now, leaseExpiresAt: lease, attempts: next.attempts }),
+        error: FieldValue.delete(),
+      });
       tx.set(this.db().collection("inspectionJobs").doc(id), { ownerUid: uid, status: "running", attempts: next.attempts, updatedAt: now }, { merge: true });
       return { ok: true, record: next };
     });
@@ -121,7 +124,13 @@ export class FirestoreStore implements InspectionStore {
   async finishRun(uid: string, id: string, patch: Partial<InspectionRecord>): Promise<void> {
     const clean: Record<string, unknown> = strip(patch);
     // Raw pasted text is not retained once the run has finished successfully.
-    if (patch.status === "completed") clean["submission.text"] = FieldValue.delete();
+    if (patch.status === "completed") {
+      if (clean.submission && typeof clean.submission === "object") {
+        delete (clean.submission as Record<string, unknown>).text;
+      } else {
+        clean["submission.text"] = FieldValue.delete();
+      }
+    }
     clean["leaseExpiresAt"] = FieldValue.delete();
     await this.inspections(uid).doc(id).update(clean);
     if (patch.status) {
