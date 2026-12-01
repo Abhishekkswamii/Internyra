@@ -1,6 +1,6 @@
 import * as dns from "dns/promises";
 import * as dnsCb from "dns";
-import { Agent } from "undici";
+import { Agent, fetch as undiciFetch } from "undici";
 import { isPublicIp, parseIpv4, isIpv6 } from "./ip";
 
 export type FetchFailureCode =
@@ -212,7 +212,8 @@ export async function safeFetchUrl(initialUrl: string, options: FetchOptions = {
   const maxBytes = options.maxBytes ?? MAX_BODY_BYTES;
   const doFetch =
     options.fetchImpl ??
-    ((url: string, init: RequestInit) => fetch(url, { ...init, dispatcher: getAgent() } as RequestInit));
+    ((url: string, init: RequestInit) =>
+      undiciFetch(url, { ...init, dispatcher: getAgent() } as unknown as Parameters<typeof undiciFetch>[1]) as unknown as Promise<Response>);
 
   let currentUrl = initialUrl;
   let hops = 0;
