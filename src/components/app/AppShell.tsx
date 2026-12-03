@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, Suspense } from "react";
+import React, { Suspense } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Logo } from "@/components/brand/Logo";
@@ -11,7 +11,6 @@ import {
   Settings,
   Plus,
   Search,
-  ArrowUpRight,
   ShieldAlert,
   LogOut,
 } from "lucide-react";
@@ -42,7 +41,7 @@ function DesktopNav() {
   ];
 
   return (
-    <nav aria-label="Primary" className="space-y-1">
+    <nav aria-label="Primary" className="flex items-center gap-0.5">
       {navItems.map((item) => {
         const Icon = item.icon;
         const isActive =
@@ -55,23 +54,17 @@ function DesktopNav() {
             key={item.href}
             href={item.href}
             aria-current={isActive ? "page" : undefined}
-            className={`group flex items-center justify-between px-3 py-2 rounded-full text-[13px] transition-colors ${
+            className={`relative flex items-center gap-2 px-4 py-2.5 text-[13px] font-medium transition-colors rounded-lg ${
               isActive
-                ? "bg-[var(--ink-primary)]/[0.08] dark:bg-white/[0.11] text-[var(--ink-primary)] font-semibold"
-                : "text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--ink-primary)]/[0.04] dark:hover:bg-white/[0.05] font-medium"
+                ? "text-[var(--brand-ink)] font-semibold"
+                : "text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--ink-primary)]/[0.04] dark:hover:bg-white/[0.05]"
             }`}
           >
-            <div className="flex items-center gap-2.5 min-w-0">
-              <Icon
-                className={`w-4 h-4 shrink-0 transition-colors ${
-                  isActive
-                    ? "text-[var(--brand-ink)]"
-                    : "text-[var(--ink-muted)] group-hover:text-[var(--ink-primary)]"
-                }`}
-                aria-hidden="true"
-              />
-              <span className="truncate">{item.label}</span>
-            </div>
+            <Icon className={`w-4 h-4 shrink-0 ${isActive ? "text-[var(--brand-ink)]" : ""}`} aria-hidden="true" />
+            <span>{item.label}</span>
+            {isActive && (
+              <span className="absolute bottom-0 left-3 right-3 h-[2px] rounded-full bg-[var(--brand-primary)]" />
+            )}
             {item.href === "/app/admin" && (
               <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-[var(--status-risk-bg)] text-[var(--status-risk-text)] border border-[var(--status-risk-border)]">
                 Ops
@@ -99,10 +92,10 @@ function MobileNav() {
     <nav
       aria-label="Primary"
       data-testid="bottom-nav"
-      className="md:hidden fixed inset-x-3 z-40 rounded-full glass-capsule px-2 py-1 flex items-center justify-around"
+      className="md:hidden fixed inset-x-0 z-40 glass-card border-t border-[var(--border-subtle)] px-2 py-1 flex items-center justify-around"
       style={{
-        bottom: "max(env(safe-area-inset-bottom), 10px)",
-        paddingBottom: "max(env(safe-area-inset-bottom), 6px)",
+        bottom: "0",
+        paddingBottom: "max(env(safe-area-inset-bottom), 8px)",
         marginLeft: "env(safe-area-inset-left, 0px)",
         marginRight: "env(safe-area-inset-right, 0px)",
       }}
@@ -119,19 +112,22 @@ function MobileNav() {
             key={item.href}
             href={item.href}
             aria-current={isActive ? "page" : undefined}
-            className={`flex flex-1 flex-col items-center justify-center py-1.5 px-2 rounded-full touch-target transition-colors ${
+            className={`flex flex-col items-center justify-center py-1.5 px-3 rounded-xl touch-target transition-colors ${
               isActive
-                ? "text-[var(--ink-primary)] font-semibold bg-[var(--ink-primary)]/[0.08] dark:bg-white/[0.11]"
+                ? "text-[var(--brand-ink)]"
                 : "text-[var(--ink-muted)] hover:text-[var(--ink-primary)]"
             }`}
           >
             <Icon
-              className={`w-4 h-4 ${
-                isActive ? "text-[var(--brand-ink)]" : "text-[var(--ink-muted)]"
-              }`}
+              className={`w-5 h-5 ${isActive ? "text-[var(--brand-ink)]" : "text-[var(--ink-muted)]"}`}
               aria-hidden="true"
             />
-            <span className="text-[11px] font-medium mt-0.5 tracking-tight">{item.label}</span>
+            <span className={`text-[10px] mt-0.5 tracking-tight ${isActive ? "font-semibold" : "font-medium"}`}>
+              {item.label}
+            </span>
+            {isActive && (
+              <span className="absolute top-0 left-1/2 -translate-x-1/2 w-6 h-[2px] rounded-full bg-[var(--brand-primary)]" />
+            )}
           </Link>
         );
       })}
@@ -142,23 +138,9 @@ function MobileNav() {
 export function AppShell({ children }: AppShellProps) {
   const router = useRouter();
   const pathname = usePathname();
-  const { user, isAnonymous, isAdmin, logout } = useAuth();
+  const { user, isAnonymous, logout } = useAuth();
   const signedIn = Boolean(user && !isAnonymous);
-  const [searchQuery, setSearchQuery] = useState("");
-  const topBarRef = React.useRef<HTMLElement>(null);
-  const isAdminArea = pathname.startsWith("/app/admin");
-
-  const handleBarPointerMove = (e: React.PointerEvent<HTMLElement>) => {
-    if (e.pointerType !== "mouse" || !topBarRef.current) return;
-    const rect = topBarRef.current.getBoundingClientRect();
-    topBarRef.current.style.setProperty("--gx", `${e.clientX - rect.left}px`);
-    topBarRef.current.style.setProperty("--gy", `${e.clientY - rect.top}px`);
-    topBarRef.current.style.setProperty("--glint", "1");
-  };
-
-  const handleBarPointerLeave = () => {
-    topBarRef.current?.style.setProperty("--glint", "0");
-  };
+  const [searchQuery, setSearchQuery] = React.useState("");
 
   const handleGlobalSearch = (e: React.FormEvent) => {
     e.preventDefault();
@@ -169,132 +151,40 @@ export function AppShell({ children }: AppShellProps) {
 
   const userInitial = (user?.displayName || user?.email || "U").charAt(0).toUpperCase();
   const userDisplayName = user?.displayName || user?.email?.split("@")[0] || "Student";
-  const userFullEmail = user?.email || "Account session";
 
   return (
-    <div className="min-h-dvh bg-[var(--canvas)] text-[var(--ink-primary)] flex flex-col md:flex-row antialiased transition-colors">
-      {/* Desktop Detached Translucent Sidebar Rail */}
-      <aside className="hidden md:flex flex-col justify-between w-60 shrink-0 glass-card h-[calc(100dvh-24px)] sticky top-3 my-3 ml-3 px-3.5 py-5 select-none z-30">
-        <div className="space-y-6">
-          <div className="flex items-center justify-between px-2">
-            <Logo variant="full" size="sm" href="/app" />
-            <span className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-[var(--surface-2)] text-[var(--ink-secondary)] border border-[var(--border-subtle)]">
-              {isAdminArea ? "Operations" : "Workspace"}
-            </span>
-          </div>
-
-          <div className="space-y-1.5">
-            <p className="px-3 text-[11px] font-medium text-[var(--ink-muted)]">
-              Navigation
-            </p>
-            <Suspense fallback={<div className="h-40 bg-[var(--surface-2)] rounded-lg animate-pulse" />}>
-              <DesktopNav />
-            </Suspense>
-          </div>
-        </div>
-
-        {/* Sidebar Footer: Theme Control + User Session */}
-        <div className="space-y-3 pt-4 border-t border-[var(--border-subtle)]">
-          <div className="px-1 space-y-1.5">
-            <p className="text-[11px] font-medium text-[var(--ink-muted)] px-1">Appearance</p>
-            <ThemeToggle />
-          </div>
-
-          <div className="rounded-xl bg-[var(--surface-1)] border border-[var(--border-subtle)] p-2.5 space-y-2">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <div
-                  className="grid place-items-center w-7 h-7 rounded-lg bg-[var(--brand-primary)] text-white font-semibold text-xs shrink-0"
-                  aria-hidden="true"
-                >
-                  {userInitial}
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="text-xs font-semibold text-[var(--ink-primary)] truncate">
-                    {userDisplayName}
-                  </p>
-                  <p className="text-[11px] text-[var(--ink-muted)] truncate">
-                    {userFullEmail}
-                  </p>
-                </div>
-              </div>
-              {isAdmin && (
-                <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-[var(--status-risk-bg)] text-[var(--status-risk-text)] border border-[var(--status-risk-border)] shrink-0">
-                  Admin
-                </span>
-              )}
-            </div>
-
-            <div className="flex items-center justify-between pt-1.5 border-t border-[var(--border-subtle)] text-[11px]">
-              <div className="flex items-center gap-1.5 text-[var(--ink-muted)]">
-                <span className={`w-1.5 h-1.5 rounded-full ${signedIn ? "bg-emerald-500" : "bg-[var(--ink-faint)]"}`} />
-                <span>{signedIn ? "Active session" : "Guest"}</span>
-              </div>
-              {signedIn && (
-                <button
-                  type="button"
-                  onClick={() => logout()}
-                  className="inline-flex items-center gap-1 text-[var(--ink-secondary)] hover:text-[var(--status-risk-text)] font-medium transition-colors"
-                >
-                  <LogOut className="w-3 h-3" aria-hidden="true" />
-                  <span>Sign out</span>
-                </button>
-              )}
-            </div>
-          </div>
-
-          <div className="px-2 flex items-center justify-between text-[11px] text-[var(--ink-muted)]">
-            <span>Internyra</span>
-            <Link
-              href="/"
-              className="inline-flex items-center gap-1 hover:text-[var(--brand-ink)] transition-colors"
-              title="Return to public landing page"
-            >
-              <span>Public site</span>
-              <ArrowUpRight className="w-3 h-3" aria-hidden="true" />
-            </Link>
-          </div>
-        </div>
-      </aside>
-
-      {/* Main Content Area */}
-      <div className="flex-1 flex flex-col min-w-0">
-        {/* Detached Floating Glass Top Header Capsule */}
-        <div className="sticky top-3 z-20 mx-3 sm:mx-6 lg:mx-8 mt-3">
-          <header
-            ref={topBarRef}
-            onPointerMove={handleBarPointerMove}
-            onPointerLeave={handleBarPointerLeave}
-            className="relative glass-capsule rounded-full flex items-center justify-between gap-3 px-3.5 sm:px-5 h-14 transition-colors"
-          >
-            <span aria-hidden="true" className="pointer-events-none absolute inset-0 rounded-full overflow-hidden">
-              <span
-                className="absolute inset-0 transition-opacity duration-300"
-                style={{
-                  opacity: "var(--glint, 0)",
-                  background:
-                    "radial-gradient(220px circle at var(--gx, 50%) var(--gy, 0%), rgba(255, 255, 255, 0.36), transparent 68%)",
-                }}
-              />
-              <span
-                className="hidden dark:block absolute inset-0 transition-opacity duration-300"
-                style={{
-                  opacity: "var(--glint, 0)",
-                  background:
-                    "radial-gradient(220px circle at var(--gx, 50%) var(--gy, 0%), rgba(141, 189, 214, 0.14), transparent 68%)",
-                }}
-              />
-            </span>
-            <div className="relative z-10 flex items-center justify-between gap-3 w-full">
-            <div className="flex items-center gap-3 flex-1 min-w-0 max-w-lg">
-              <div className="md:hidden flex items-center gap-2.5 min-w-0">
+    <div className="min-h-dvh bg-[var(--canvas)] text-[var(--ink-primary)] flex flex-col antialiased transition-colors">
+      {/* Horizontal Top Navigation Bar */}
+      <header className="sticky top-0 z-30 w-full glass-card border-b border-[var(--border-subtle)]">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex items-center justify-between h-16">
+            {/* Left: Logo + Desktop Nav */}
+            <div className="flex items-center gap-6">
+              {/* Mobile: Logo + Title */}
+              <div className="md:hidden flex items-center gap-2.5">
                 <Logo variant="icon" size="sm" href="/app" />
-                <p className="truncate text-sm font-semibold text-[var(--ink-primary)]" data-testid="mobile-title">
+                <p className="text-sm font-semibold text-[var(--ink-primary)]" data-testid="mobile-title">
                   {pageTitle(pathname)}
                 </p>
               </div>
 
-              <form onSubmit={handleGlobalSearch} className="hidden md:flex items-center w-full max-w-sm relative">
+              {/* Desktop: Full Logo */}
+              <div className="hidden md:block">
+                <Logo variant="full" size="sm" href="/app" />
+              </div>
+
+              {/* Desktop Nav Tabs */}
+              <div className="hidden md:block">
+                <Suspense fallback={null}>
+                  <DesktopNav />
+                </Suspense>
+              </div>
+            </div>
+
+            {/* Right: Search + Actions + User */}
+            <div className="flex items-center gap-3">
+              {/* Desktop Search */}
+              <form onSubmit={handleGlobalSearch} className="hidden lg:flex items-center relative">
                 <Search className="w-3.5 h-3.5 text-[var(--ink-muted)] absolute left-3 pointer-events-none" aria-hidden="true" />
                 <input
                   type="text"
@@ -302,17 +192,12 @@ export function AppShell({ children }: AppShellProps) {
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Search inspections..."
                   aria-label="Search inspections"
-                  className="w-full bg-[var(--ink-primary)]/[0.04] dark:bg-white/[0.06] border border-[var(--border-subtle)] rounded-full pl-8 pr-3 py-1.5 text-xs text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none focus:border-[var(--brand-bright)] focus:bg-[var(--surface-0)] transition-colors"
+                  className="w-52 bg-[var(--ink-primary)]/[0.04] dark:bg-white/[0.06] border border-[var(--border-subtle)] rounded-full pl-8 pr-3 py-1.5 text-xs text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none focus:border-[var(--brand-bright)] focus:w-72 focus:bg-[var(--surface-0)] transition-all"
                 />
               </form>
-            </div>
 
-            <div className="flex items-center gap-2.5 shrink-0">
-              <div className="md:hidden">
-                <ThemeToggle compact />
-              </div>
-
-              {pathname !== "/app" && pathname !== "/app/verify" && (
+              {/* New Inspection CTA */}
+              {pathname !== "/app/verify" && (
                 <Link
                   href="/app/verify"
                   aria-label="New inspection"
@@ -323,36 +208,54 @@ export function AppShell({ children }: AppShellProps) {
                 </Link>
               )}
 
-              <Link
-                href="/app/settings"
-                aria-label="Account settings"
-                className="flex items-center gap-2 pl-2 border-l border-[var(--border-light)] hover:opacity-85 transition-opacity"
-              >
-                <div
-                  className="grid place-items-center w-7 h-7 rounded-full bg-[var(--surface-2)] text-[var(--ink-primary)] font-semibold text-xs border border-[var(--border-light)]"
-                  aria-hidden="true"
+              {/* Theme Toggle */}
+              <ThemeToggle compact />
+
+              {/* User Avatar + Dropdown */}
+              <div className="flex items-center gap-2 pl-3 border-l border-[var(--border-subtle)]">
+                <Link
+                  href="/app/settings"
+                  className="flex items-center gap-2.5 hover:opacity-85 transition-opacity"
+                  aria-label="Account settings"
                 >
-                  {userInitial}
-                </div>
-                <div className="hidden lg:block text-left max-w-[130px]">
-                  <p className="text-xs font-semibold text-[var(--ink-primary)] leading-tight truncate">
-                    {userDisplayName}
-                  </p>
-                </div>
-              </Link>
+                  <div
+                    className="grid place-items-center w-8 h-8 rounded-full bg-[var(--brand-primary)] text-white font-semibold text-xs"
+                    aria-hidden="true"
+                  >
+                    {userInitial}
+                  </div>
+                  <div className="hidden lg:block text-left max-w-[120px]">
+                    <p className="text-xs font-semibold text-[var(--ink-primary)] leading-tight truncate">
+                      {userDisplayName}
+                    </p>
+                  </div>
+                </Link>
+
+                {signedIn && (
+                  <button
+                    type="button"
+                    onClick={() => logout()}
+                    className="hidden md:flex items-center gap-1 text-[11px] text-[var(--ink-muted)] hover:text-[var(--status-risk-text)] font-medium transition-colors"
+                    aria-label="Sign out"
+                  >
+                    <LogOut className="w-3 h-3" aria-hidden="true" />
+                  </button>
+                )}
+              </div>
             </div>
-            </div>
-          </header>
+          </div>
         </div>
+      </header>
 
-        <main className="flex-1 px-4 pt-6 sm:px-6 sm:pt-7 lg:px-8 max-w-6xl w-full mx-auto pb-[calc(6.5rem+env(safe-area-inset-bottom))] md:pb-14">
-          {children}
-        </main>
+      {/* Main Content */}
+      <main className="flex-1 px-4 pt-6 sm:px-6 sm:pt-7 lg:px-8 max-w-7xl w-full mx-auto pb-[calc(5rem+env(safe-area-inset-bottom))] md:pb-10">
+        {children}
+      </main>
 
-        <Suspense fallback={null}>
-          <MobileNav />
-        </Suspense>
-      </div>
+      {/* Mobile Bottom Tab Bar */}
+      <Suspense fallback={null}>
+        <MobileNav />
+      </Suspense>
     </div>
   );
 }
