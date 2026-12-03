@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { STATUS_LABEL, type ResearchReport, type ResearchSource, type ResearchStatus } from "@/lib/research/types";
 import type { InspectionRecord } from "@/lib/store/types";
+import { InternyraMark } from "@/components/brand/InternyraMark";
 import { buildFivePointSummary, type ExecutivePoint } from "./executive-summary";
 
 const BANNER_META: Record<ResearchStatus, string> = {
@@ -187,9 +188,19 @@ export function ResearchPanel({
           <div className="space-y-2 min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <span
-                className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border ${STATUS_PILL[research.status]}`}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold border ${STATUS_PILL[research.status]}`}
                 data-testid="research-status"
               >
+                <InternyraMark
+                  size={16}
+                  state={
+                    research.status === "no_major_red_flags_found"
+                      ? "static"
+                      : research.status === "insufficient_evidence"
+                        ? "idle"
+                        : "attention"
+                  }
+                />
                 {STATUS_LABEL[research.status]}
               </span>
               <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium border ${stateBadge.style}`}>
@@ -220,7 +231,7 @@ export function ResearchPanel({
                 type="button"
                 onClick={onRefresh}
                 disabled={refreshing}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--brand-primary)] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[var(--brand-secondary)] disabled:opacity-50 transition-colors shadow-xs"
+                className="inline-flex items-center gap-1.5 rounded-full bg-[var(--brand-primary)] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[var(--brand-hover)] disabled:opacity-50 transition-all active:scale-[0.98] shadow-xs"
               >
                 <RotateCw className={`w-3.5 h-3.5 ${refreshing ? "animate-spin" : ""}`} />
                 <span>{refreshing ? "Running fresh search…" : "Run fresh search"}</span>
@@ -258,16 +269,16 @@ export function ResearchPanel({
         </div>
       )}
 
-      {/* 2. Five-Point Executive Summary */}
+      {/* 2. Five-Point Executive Summary (open editorial brief section) */}
       {fivePoints.length > 0 && (
         <section
-          className="rounded-2xl border border-[var(--border-light)] bg-[var(--surface-0)] p-5 sm:p-6 space-y-4"
+          className="border-y border-[var(--border-light)] py-6 space-y-4"
           aria-labelledby="exec-summary-heading"
           data-testid="five-point-summary"
         >
-          <div className="flex items-center justify-between gap-2 border-b border-[var(--border-subtle)] pb-3">
+          <div className="flex items-center justify-between gap-2 pb-1">
             <div className="flex items-center gap-2">
-              <ListChecks className="w-4 h-4 text-[var(--brand-primary)]" aria-hidden="true" />
+              <ListChecks className="w-4 h-4 text-[var(--brand-ink)]" aria-hidden="true" />
               <h2 id="exec-summary-heading" className="text-sm sm:text-base font-semibold text-[var(--ink-primary)]">
                 Key takeaways at a glance
               </h2>
@@ -277,15 +288,15 @@ export function ResearchPanel({
             </span>
           </div>
 
-          <ol className="divide-y divide-[var(--border-subtle)]">
+          <ol className="divide-y divide-[var(--border-subtle)] border-t border-[var(--border-subtle)]">
             {fivePoints.map((pt, idx) => (
-              <li key={pt.id} className="py-3 first:pt-1 last:pb-1 flex items-start gap-3">
+              <li key={pt.id} className="py-3.5 flex items-start gap-3.5 max-w-3xl">
                 <span
                   className={`mt-0.5 grid place-items-center w-6 h-6 rounded-full text-xs font-semibold tabular-nums shrink-0 ${POINT_TONE[pt.tone]}`}
                 >
                   {idx + 1}
                 </span>
-                <div className="min-w-0 space-y-0.5">
+                <div className="min-w-0 space-y-1">
                   <p className="text-xs font-semibold text-[var(--ink-muted)]">{pt.label}</p>
                   <p className="text-sm text-[var(--ink-primary)] leading-relaxed">{pt.detail}</p>
                 </div>
@@ -295,12 +306,12 @@ export function ResearchPanel({
         </section>
       )}
 
-      {/* 3. Structured Entity Profiles (Company, Opportunity, Recruiter) */}
-      <section className="grid gap-4 md:grid-cols-3">
+      {/* 3. Structured Entity Profiles (Company, Opportunity, Recruiter — unified 3-column specification ledger) */}
+      <section className="glass-card grid md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-[var(--border-subtle)] overflow-hidden">
         {/* Company Profile */}
-        <div className="rounded-2xl border border-[var(--border-light)] bg-[var(--surface-0)] p-5 space-y-3">
+        <div className="p-5 sm:p-6 space-y-3">
           <div className="flex items-center gap-2 border-b border-[var(--border-subtle)] pb-2.5">
-            <Building2 className="w-4 h-4 text-[var(--brand-primary)]" aria-hidden="true" />
+            <Building2 className="w-4 h-4 text-[var(--brand-ink)]" aria-hidden="true" />
             <h3 className="text-sm font-semibold text-[var(--ink-primary)]">Company profile</h3>
           </div>
           <div className="space-y-2 text-xs sm:text-sm text-[var(--ink-secondary)]">
@@ -317,7 +328,7 @@ export function ResearchPanel({
                   href={research.company.officialUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-[var(--brand-primary)] hover:underline font-mono inline-flex items-center gap-1"
+                  className="text-[var(--brand-ink)] hover:underline font-mono inline-flex items-center gap-1"
                 >
                   <span>{research.company.officialUrl}</span>
                   <ExternalLink className="w-3 h-3" />
@@ -338,9 +349,9 @@ export function ResearchPanel({
         </div>
 
         {/* Opportunity Profile */}
-        <div className="rounded-2xl border border-[var(--border-light)] bg-[var(--surface-0)] p-5 space-y-3">
+        <div className="p-5 sm:p-6 space-y-3">
           <div className="flex items-center gap-2 border-b border-[var(--border-subtle)] pb-2.5">
-            <Briefcase className="w-4 h-4 text-[var(--brand-primary)]" aria-hidden="true" />
+            <Briefcase className="w-4 h-4 text-[var(--brand-ink)]" aria-hidden="true" />
             <h3 className="text-sm font-semibold text-[var(--ink-primary)]">Opportunity profile</h3>
           </div>
           <div className="space-y-2 text-xs text-[var(--ink-secondary)]">
@@ -373,9 +384,9 @@ export function ResearchPanel({
         </div>
 
         {/* Recruiter & Channel */}
-        <div className="rounded-2xl border border-[var(--border-light)] bg-[var(--surface-0)] p-5 space-y-3">
+        <div className="p-5 sm:p-6 space-y-3">
           <div className="flex items-center gap-2 border-b border-[var(--border-subtle)] pb-2.5">
-            <UserCheck className="w-4 h-4 text-[var(--brand-primary)]" aria-hidden="true" />
+            <UserCheck className="w-4 h-4 text-[var(--brand-ink)]" aria-hidden="true" />
             <h3 className="text-sm font-semibold text-[var(--ink-primary)]">Recruiter &amp; channel</h3>
           </div>
           <div className="space-y-2 text-xs text-[var(--ink-secondary)]">
@@ -395,12 +406,12 @@ export function ResearchPanel({
       {/* 4. Website & Redirect Investigation */}
       {linkTrace && linkTrace.submittedUrl && (
         <section
-          className="rounded-2xl border border-[var(--border-light)] bg-[var(--surface-0)] p-5 sm:p-6 space-y-4"
+          className="glass-card p-5 sm:p-6 space-y-4"
           data-testid="link-investigation"
         >
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] pb-3">
             <div className="flex items-center gap-2">
-              <Link2 className="w-4 h-4 text-[var(--brand-primary)]" aria-hidden="true" />
+              <Link2 className="w-4 h-4 text-[var(--brand-ink)]" aria-hidden="true" />
               <h3 className="text-sm sm:text-base font-semibold text-[var(--ink-primary)]">
                 Link &amp; destination trace
               </h3>
@@ -443,7 +454,7 @@ export function ResearchPanel({
                     key={`${hop.url}-${idx}`}
                     className="inline-flex flex-wrap items-center gap-1.5 rounded-lg bg-[var(--surface-1)] border border-[var(--border-light)] px-2.5 py-1 max-w-full"
                   >
-                    <span className="font-semibold text-[var(--brand-primary)] shrink-0">{hop.statusCode}</span>
+                    <span className="font-semibold text-[var(--brand-ink)] shrink-0">{hop.statusCode}</span>
                     <span className="truncate max-w-[140px] sm:max-w-[200px] text-[var(--ink-secondary)]">{hop.url}</span>
                     <ArrowRight className="w-3 h-3 text-[var(--ink-muted)] shrink-0" />
                     <span className="font-semibold text-[var(--ink-primary)] break-all">{hop.destinationHost}</span>
@@ -462,7 +473,7 @@ export function ResearchPanel({
       )}
 
       {/* 5. Categorized Evidence & Findings */}
-      <section className="rounded-2xl border border-[var(--border-light)] bg-[var(--surface-0)] p-5 sm:p-6 space-y-5">
+      <section className="glass-card p-5 sm:p-6 space-y-5">
         <div
           className="flex flex-wrap gap-1.5 border-b border-[var(--border-subtle)] pb-3"
           role="tablist"
@@ -507,7 +518,7 @@ export function ResearchPanel({
                       <CheckCircle2 className="w-4 h-4 text-[var(--status-safe-icon)] shrink-0 mt-0.5" />
                       <p className="text-sm font-semibold text-[var(--ink-primary)] leading-relaxed">{f.statement}</p>
                     </div>
-                    <blockquote className="ml-6 rounded-lg bg-[var(--surface-0)] border-l-2 border-[var(--brand-primary)] px-3 py-2 text-xs text-[var(--ink-secondary)] leading-relaxed">
+                    <blockquote className="ml-6 rounded-lg bg-[var(--surface-0)] border-l-2 border-[var(--brand-primary)] px-3.5 py-2.5 text-[13px] sm:text-sm text-[var(--ink-secondary)] leading-relaxed">
                       &ldquo;{f.quote}&rdquo;
                     </blockquote>
                     {src.url && (
@@ -517,7 +528,7 @@ export function ResearchPanel({
                           href={src.url}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="text-[var(--brand-primary)] hover:underline inline-flex items-center gap-1 break-all font-mono"
+                          className="text-[var(--brand-ink)] hover:underline inline-flex items-center gap-1 break-all font-mono"
                         >
                           <span>{src.host}</span>
                           <ExternalLink className="w-3 h-3" />
@@ -550,7 +561,7 @@ export function ResearchPanel({
                       href={c.sourceUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 font-mono text-xs text-[var(--brand-primary)] hover:underline"
+                      className="inline-flex items-center gap-1 font-mono text-xs text-[var(--brand-ink)] hover:underline"
                     >
                       <span>Inspect source</span>
                       <ExternalLink className="w-3 h-3" />
@@ -657,12 +668,12 @@ export function ResearchPanel({
 
       {/* 6. Sources Reviewed */}
       <section
-        className="rounded-2xl border border-[var(--border-light)] bg-[var(--surface-0)] p-5 sm:p-6 space-y-4"
+        className="glass-card p-5 sm:p-6 space-y-4"
         data-testid="research-sources"
       >
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] pb-3">
           <div className="flex items-center gap-2">
-            <Globe className="w-4 h-4 text-[var(--brand-primary)]" aria-hidden="true" />
+            <Globe className="w-4 h-4 text-[var(--brand-ink)]" aria-hidden="true" />
             <h3 className="text-sm sm:text-base font-semibold text-[var(--ink-primary)]">
               Sources reviewed ({research.sources.length})
             </h3>
@@ -704,14 +715,14 @@ export function ResearchPanel({
                     </span>
                   </div>
 
-                  <p className="text-sm font-semibold text-[var(--ink-primary)] break-words">{s.title}</p>
-                  {s.excerpt && <p className="text-xs text-[var(--ink-secondary)] leading-relaxed line-clamp-3">{s.excerpt}</p>}
+                  <p className="text-sm sm:text-[15px] font-semibold text-[var(--ink-primary)] break-words">{s.title}</p>
+                  {s.excerpt && <p className="text-[13px] text-[var(--ink-secondary)] leading-relaxed line-clamp-3">{s.excerpt}</p>}
                   <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
                     <a
                       href={s.url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 font-mono text-xs text-[var(--brand-primary)] hover:underline break-all"
+                      className="inline-flex items-center gap-1 font-mono text-xs text-[var(--brand-ink)] hover:underline break-all"
                     >
                       <span>{s.url}</span>
                       <ExternalLink className="w-3 h-3 shrink-0" />
@@ -727,9 +738,9 @@ export function ResearchPanel({
 
       {/* 7. Next Recommended Actions */}
       {research.nextSteps.length > 0 && (
-        <section className="rounded-2xl border border-[var(--border-light)] bg-[var(--surface-0)] p-5 sm:p-6 space-y-3">
+        <section className="glass-card p-5 sm:p-6 space-y-3">
           <div className="flex items-center gap-2">
-            <ShieldAlert className="w-4 h-4 text-[var(--brand-primary)]" aria-hidden="true" />
+            <ShieldAlert className="w-4 h-4 text-[var(--brand-ink)]" aria-hidden="true" />
             <h3 className="text-sm sm:text-base font-semibold text-[var(--ink-primary)]">
               Recommended next steps
             </h3>
@@ -745,7 +756,7 @@ export function ResearchPanel({
       )}
 
       {/* 8. Technical Coverage & Diagnostics (Collapsed by default for students) */}
-      <section className="rounded-2xl border border-[var(--border-light)] bg-[var(--surface-0)] overflow-hidden">
+      <section className="glass-card overflow-hidden">
         <button
           type="button"
           onClick={() => setCoverageOpen((o) => !o)}

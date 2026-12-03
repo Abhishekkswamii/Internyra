@@ -4,21 +4,25 @@ test.describe("Homepage structure and forensic workflow", () => {
   test("has the core sections in order, plus a compact footer", async ({ page }) => {
     await page.goto("/");
     const order = await page.evaluate(() =>
-      ["guest-input", "examines", "workflow", "steps", "faq"].map((id) => document.getElementById(id)!.getBoundingClientRect().top + window.scrollY)
+      ["guest-input", "workflow", "steps", "faq"].map((id) => document.getElementById(id)!.getBoundingClientRect().top + window.scrollY)
     );
     expect([...order].sort((a, b) => a - b)).toEqual(order);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await expect(page.getByRole("contentinfo")).toBeVisible();
   });
 
-  test("the forensic workflow section explains the three verification tiers", async ({ page }) => {
-    await page.goto("/#workflow");
+  test("the forensic workflow section explains the five investigation stages", async ({ page }) => {
+    await page.goto("/");
     const workflow = page.locator("#workflow");
+    await workflow.scrollIntoViewIfNeeded();
     await expect(workflow).toBeVisible();
-    await expect(workflow.getByText("How Internyra verifies")).toBeVisible();
-    await expect(workflow.getByText("1. Structural & Transport Lineage")).toBeVisible();
-    await expect(workflow.getByText("2. Language & Financial Demands")).toBeVisible();
-    await expect(workflow.getByText("3. Research with sources")).toBeVisible();
+    await expect(workflow.getByText("Five stages from submission to evidence brief")).toBeVisible();
+    // Both desktop (hidden lg:block) and mobile (lg:hidden) layouts render stage
+    // labels. Use a visible-only locator so we don't match the hidden layout's copy.
+    for (const label of ["Submission received", "Structural examination", "Public-source research", "Evidence brief delivered"]) {
+      await expect(workflow.locator(`text=${label} >> visible=true`).first()).toBeVisible();
+    }
+    await expect(workflow.locator("text=/payment analysis/i >> visible=true").first()).toBeVisible();
   });
 
   test("the landing page contains no fabricated demo reports or sample buttons", async ({ page }) => {
@@ -43,19 +47,17 @@ test.describe("Homepage structure and forensic workflow", () => {
     await expect(items.first()).toHaveAttribute("open", "");
   });
 
-  test("original photography loads with alt text and reserves its space", async ({ page }) => {
+  test("original photography loads with alt text and reserves its space", async ({ page, isMobile }) => {
     await page.goto("/");
     const hero = page.getByRole("img", { name: /precision optical inspection instrument/i });
     await expect(hero).toBeVisible();
     await expect.poll(() => hero.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBeGreaterThan(0);
 
-    const desk = page.getByRole("img", { name: /printed offer letter on a stone desk/i });
-    await desk.scrollIntoViewIfNeeded();
-    await expect.poll(() => desk.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBeGreaterThan(0);
-
-    const evidence = page.locator("#workflow").getByRole("img");
-    await evidence.scrollIntoViewIfNeeded();
-    await expect.poll(() => evidence.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBeGreaterThan(0);
+    if (!isMobile) {
+      const evidence = page.locator("#workflow").getByRole("img");
+      await evidence.scrollIntoViewIfNeeded();
+      await expect.poll(() => evidence.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBeGreaterThan(0);
+    }
   });
 
   test("phones get the plain three-step list instead of the 3D scene", async ({ page, isMobile }) => {

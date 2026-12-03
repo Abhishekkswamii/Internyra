@@ -13,24 +13,24 @@ export default function PrivacyPage() {
   return (
     <div className="min-h-screen flex flex-col bg-[var(--canvas)] text-[var(--ink-secondary)]">
       <Navbar />
-      <main className="flex-1 py-16 px-4 sm:px-6 lg:px-8 max-w-4xl mx-auto space-y-8 font-sans">
+      <main className="flex-1 pt-28 pb-16 sm:pt-32 sm:pb-20 px-4 sm:px-6 lg:px-8 max-w-4xl mx-auto space-y-8 font-sans">
         <Link
           href="/"
-          className="inline-flex items-center gap-2 text-xs font-mono font-semibold text-[var(--ink-muted)] hover:text-[var(--ink-primary)]"
+          className="inline-flex items-center gap-2 text-xs font-medium text-[var(--ink-muted)] hover:text-[var(--ink-primary)]"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
           <span>Return Home</span>
         </Link>
 
         <div className="space-y-2 border-b border-[var(--border-subtle)] pb-6">
-          <div className="inline-flex items-center gap-2 text-xs font-mono font-bold uppercase tracking-wider text-[var(--brand-primary)]">
+          <div className="inline-flex items-center gap-2 text-xs font-medium text-[var(--brand-primary)] dark:text-[#88B6C9]">
             <ShieldCheck className="w-4 h-4" />
             <span>Personal Test Release</span>
           </div>
-          <h1 className="text-3xl sm:text-4xl font-bold text-[var(--ink-primary)] tracking-tight">
+          <h1 className="text-3xl sm:text-4xl font-semibold text-[var(--ink-primary)] tracking-tight">
             Privacy Notice
           </h1>
-          <p className="text-sm text-[var(--ink-secondary)] font-mono">
+          <p className="text-sm text-[var(--ink-muted)]">
             Effective Date: November 2026 · Personal, Non-Commercial Testing
           </p>
         </div>
@@ -64,7 +64,7 @@ export default function PrivacyPage() {
           </ul>
 
           <h2 className="text-lg font-bold text-[var(--ink-primary)]">3. What You Must NOT Submit</h2>
-          <div className="p-4 rounded-xl border border-amber-300 bg-amber-50 text-amber-900 text-xs font-mono">
+          <div className="p-4 rounded-xl border border-[var(--status-review-border)] bg-[var(--status-review-bg)] text-[var(--status-review-text)] text-xs">
             <strong>CRITICAL:</strong> Do NOT submit passwords, bank credentials, one-time passcodes (OTPs), social security / national ID numbers, payment card details, or sensitive personal medical records. If a recruiter asks for these, treat the request as high-risk and redact the credentials before submitting.
           </div>
 

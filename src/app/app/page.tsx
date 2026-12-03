@@ -7,14 +7,9 @@ import {
   Plus,
   ShieldAlert,
   ChevronRight,
-  RotateCw,
   FileText,
   Globe,
   MessageSquare,
-  CheckCircle2,
-  AlertTriangle,
-  ShieldCheck,
-  Sparkles,
   Lock,
   Search,
   Database,
@@ -23,8 +18,8 @@ import { useAuth } from "@/lib/firebase/auth-context";
 import { resendVerification } from "@/lib/firebase/client";
 import { useApi, type Inspection } from "@/lib/inspections-client";
 import { AppPageHeader } from "@/components/ui/AppPageHeader";
-import { DashboardMetricCard } from "@/components/ui/DashboardMetricCard";
-import { StatusBadge } from "@/components/ui/StatusBadge";
+import { ObservationStatus } from "@/components/ui/ObservationStatus";
+import { InternyraMark } from "@/components/brand/InternyraMark";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { MetricTilesSkeleton } from "@/components/ui/LoadingSkeleton";
 
@@ -156,13 +151,12 @@ function DashboardContent() {
     <div className="space-y-8 animate-fade-in pb-8">
       {/* Workspace Header */}
       <AppPageHeader
-        title="Your workspace"
-        eyebrow={firstName ? `Welcome back, ${firstName}` : "Student workspace"}
-        description="Review your internship checks, verify links or recruiter outreach, and read the public evidence behind every report."
+        title={firstName ? `Welcome back, ${firstName}` : "Investigation desk"}
+        eyebrow="Workspace"
         actions={
           <Link
             href="/app/verify"
-            className="inline-flex items-center gap-2 rounded-xl bg-[var(--brand-primary)] px-4.5 py-2.5 text-xs sm:text-sm font-semibold text-white shadow-xs hover:bg-[var(--brand-secondary)] transition-all active:scale-[0.98]"
+            className="inline-flex items-center gap-2 rounded-full bg-[var(--brand-primary)] px-5 py-2.5 text-xs sm:text-sm font-semibold text-white shadow-xs hover:bg-[var(--brand-hover)] transition-all active:scale-[0.98] card-hover"
           >
             <Plus className="w-4 h-4" aria-hidden="true" />
             <span>New inspection</span>
@@ -209,97 +203,51 @@ function DashboardContent() {
         </p>
       )}
 
-      {/* Workspace Metrics + Quiet Editorial Intro */}
+      {/* Compact Summary Group */}
       {state === "loading" ? (
         <MetricTilesSkeleton />
       ) : (
-        <div className="grid gap-4 lg:grid-cols-[1.35fr_1fr] items-stretch">
-          <div className="grid grid-cols-2 gap-3.5 sm:gap-4">
-            <DashboardMetricCard
-              label="Total inspections"
-              value={items.length}
-              sublabel={cursor ? "Loaded page" : "Saved reports"}
-              icon={ShieldCheck}
-              variant="neutral"
-              testId="tile-inspections"
-            />
-            <DashboardMetricCard
-              label="Completed"
-              value={completed}
-              sublabel="Reports ready"
-              icon={CheckCircle2}
-              variant="safe"
-              testId="tile-completed"
-            />
-            <DashboardMetricCard
-              label="Needs attention"
-              value={attention}
-              sublabel="Caution or flags"
-              icon={AlertTriangle}
-              variant={attention > 0 ? "caution" : "neutral"}
-              testId="tile-need-attention"
-            />
-            <DashboardMetricCard
-              label="In progress"
-              value={inProgress}
-              sublabel="Active checks"
-              icon={RotateCw}
-              variant={inProgress > 0 ? "brand" : "neutral"}
-              testId="tile-in-progress"
-            />
-          </div>
-
-          <div className="rounded-2xl border border-[var(--border-light)] bg-[var(--surface-0)] overflow-hidden flex flex-col sm:flex-row items-stretch">
-            <div className="p-5 flex-1 flex flex-col justify-between gap-3">
-              <div className="space-y-1.5">
-                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--brand-primary)]">
-                  <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Before you reply or pay</span>
-                </span>
-                <h2 className="text-base font-semibold tracking-tight text-[var(--ink-primary)]">
-                  Check an internship link or recruiter message
-                </h2>
-                <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
-                  Internyra checks official company domains, listing consistency, and warning signs across public web sources—separating confirmed facts from unverified claims.
-                </p>
+        <section
+          aria-label="Inspection summary"
+          className="glass-card grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[var(--border-subtle)]"
+        >
+          {[
+            { label: "Total", value: items.length, sub: cursor ? "Loaded page" : "Saved reports", color: "text-[var(--ink-primary)]", dot: "bg-[var(--ink-muted)]", testId: "tile-inspections" },
+            { label: "Completed", value: completed, sub: "Reports ready", color: "text-[var(--status-safe-text)]", dot: "bg-[var(--status-safe-dot)]", testId: "tile-completed" },
+            { label: "Attention", value: attention, sub: "Caution or flags", color: attention > 0 ? "text-[var(--status-caution-text)]" : "text-[var(--ink-primary)]", dot: attention > 0 ? "bg-[var(--status-caution-icon)]" : "bg-[var(--ink-muted)]", testId: "tile-need-attention" },
+            { label: "In progress", value: inProgress, sub: "Active checks", color: "text-[var(--brand-primary)]", dot: "bg-[var(--brand-primary)]", testId: "tile-in-progress" },
+          ].map((m) => (
+            <div key={m.testId} className="px-5 py-4 space-y-1.5">
+              <div className="flex items-center gap-2">
+                <span className={`w-1.5 h-1.5 rounded-full ${m.dot}`} aria-hidden="true" />
+                <p className="eyebrow !text-[10px]">{m.label}</p>
               </div>
-              <div className="flex flex-wrap items-center gap-2 pt-1">
-                <Link
-                  href="/app/verify"
-                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--brand-primary)] hover:underline"
-                >
-                  <span>Start an inspection</span>
-                  <ChevronRight className="w-3.5 h-3.5" />
-                </Link>
-              </div>
+              <p className={`text-2xl font-semibold tracking-tight tabular-nums font-[var(--font-display)] ${m.color}`} data-testid={m.testId}>
+                {m.value}
+              </p>
+              <p className="text-[11px] text-[var(--ink-muted)]">{m.sub}</p>
             </div>
-            <div className="hidden sm:block w-36 lg:w-40 shrink-0 border-l border-[var(--border-subtle)] bg-[var(--surface-1)] relative overflow-hidden">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src="/images/core/workspace-editorial.webp"
-                alt="Minimal desk magnifying lens and structured research folio"
-                className="w-full h-full object-cover"
-              />
-            </div>
-          </div>
-        </div>
+          ))}
+        </section>
       )}
 
+      {/* Main Inspection Desk Grid + Compact Right Guidance Panel */}
+      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_270px] items-start">
       {/* Inspection History */}
-      <section aria-labelledby="history-title" className="space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[var(--border-subtle)] pb-3">
-          <div className="flex items-center gap-2.5">
-            <h2 id="history-title" className="text-base font-semibold text-[var(--ink-primary)]">
+      <section aria-labelledby="history-title" className="space-y-4 min-w-0">
+        <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3 border-b border-[var(--border-subtle)] pb-3">
+          <div className="flex items-center gap-2.5 shrink-0">
+            <h2 id="history-title" className="text-base font-semibold text-[var(--ink-primary)] whitespace-nowrap">
               Inspection history
             </h2>
-            <span className="text-xs font-medium text-[var(--ink-muted)] tabular-nums">
+            <span className="text-xs font-medium text-[var(--ink-muted)] tabular-nums whitespace-nowrap">
               {shown.length} {shown.length === 1 ? "report" : "reports"}
             </span>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
             <div className="relative flex-1 sm:flex-initial min-w-[180px]">
-              <Search className="w-3.5 h-3.5 text-[var(--ink-muted)] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Search className="w-3.5 h-3.5 text-[var(--ink-muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="search"
                 value={localSearch ?? q}
@@ -310,7 +258,7 @@ function DashboardContent() {
                 }}
                 placeholder="Filter reports..."
                 aria-label="Filter inspections"
-                className="w-full sm:w-48 rounded-xl border border-[var(--border-light)] bg-[var(--surface-0)] py-1.5 pl-8 pr-2.5 text-xs text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:border-[var(--brand-primary)] focus:outline-none"
+                className="w-full sm:w-48 rounded-full border border-[var(--border-light)] bg-[var(--surface-0)] py-1.5 pl-8 pr-3 text-xs text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:border-[var(--brand-primary)] focus:outline-none"
               />
             </div>
 
@@ -323,9 +271,9 @@ function DashboardContent() {
                     type="button"
                     aria-pressed={active}
                     onClick={() => setStatusFilter(chip.id)}
-                    className={`rounded-lg px-2.5 py-1 text-xs font-medium transition-colors ${
+                    className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
                       active
-                        ? "bg-[var(--surface-accent)] text-[var(--brand-secondary)] font-semibold"
+                        ? "bg-[var(--ink-primary)]/[0.08] dark:bg-white/[0.11] text-[var(--ink-primary)] font-semibold"
                         : "text-[var(--ink-secondary)] hover:bg-[var(--surface-2)] hover:text-[var(--ink-primary)]"
                     }`}
                   >
@@ -344,8 +292,6 @@ function DashboardContent() {
           </div>
         ) : shown.length === 0 && state === "ready" ? (
           <EmptyState
-            imageSrc={activeQuery || statusFilter !== "all" ? undefined : "/images/core/empty-state-lens.webp"}
-            imageAlt={activeQuery || statusFilter !== "all" ? undefined : "Optical glass inspection lens"}
             title={
               activeQuery || statusFilter !== "all"
                 ? "No matching inspections"
@@ -370,7 +316,7 @@ function DashboardContent() {
             testId="empty-state"
           />
         ) : (
-          <div className="rounded-2xl border border-[var(--border-light)] bg-[var(--surface-0)] divide-y divide-[var(--border-subtle)] overflow-hidden">
+          <div className="glass-card divide-y divide-[var(--border-subtle)] overflow-hidden" role="list">
             {shown.map((i) => {
               const displayTitle = titleOf(i);
               const displaySub = subtitleOf(i);
@@ -385,7 +331,7 @@ function DashboardContent() {
                 >
                   <div className="min-w-0 flex-1 space-y-1">
                     <div className="flex items-center gap-2.5">
-                      <span className="grid place-items-center w-8 h-8 rounded-xl bg-[var(--surface-2)] text-[var(--ink-secondary)] group-hover:bg-[var(--surface-accent)] group-hover:text-[var(--brand-primary)] transition-colors shrink-0">
+                      <span className="grid place-items-center w-8 h-8 rounded-xl bg-[var(--surface-2)] text-[var(--ink-secondary)] group-hover:bg-[var(--surface-accent)] group-hover:text-[var(--brand-ink)] transition-colors shrink-0">
                         {i.inputType === "link" ? (
                           <Globe className="w-4 h-4" />
                         ) : (
@@ -393,7 +339,7 @@ function DashboardContent() {
                         )}
                       </span>
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm sm:text-base font-semibold text-[var(--ink-primary)] group-hover:text-[var(--brand-primary)] transition-colors">
+                        <p className="truncate text-sm sm:text-base font-semibold text-[var(--ink-primary)] group-hover:text-[var(--brand-ink)] transition-colors">
                           {displayTitle}
                         </p>
                       </div>
@@ -419,7 +365,7 @@ function DashboardContent() {
                       {i.fromCache && (
                         <>
                           <span>·</span>
-                          <span className="inline-flex items-center gap-1 text-[var(--brand-primary)] font-medium">
+                          <span className="inline-flex items-center gap-1 text-[var(--brand-ink)] font-medium">
                             <Database className="w-3 h-3" aria-hidden="true" />
                             Reused verified cache
                           </span>
@@ -429,11 +375,11 @@ function DashboardContent() {
                   </div>
 
                   <div className="flex items-center justify-between sm:justify-end gap-3 pl-10.5 sm:pl-0 shrink-0">
-                    <StatusBadge
+                    <ObservationStatus
                       researchStatus={i.research?.status}
                       inspectionStatus={i.status}
                     />
-                    <ChevronRight className="w-4 h-4 text-[var(--ink-muted)] group-hover:text-[var(--brand-primary)] group-hover:translate-x-0.5 transition-all" />
+                    <ChevronRight className="w-4 h-4 text-[var(--ink-muted)] group-hover:text-[var(--brand-ink)] group-hover:translate-x-0.5 transition-all" />
                   </div>
                 </Link>
               );
@@ -459,8 +405,37 @@ function DashboardContent() {
         )}
       </section>
 
+      {/* Quiet Editorial Scope Panel */}
+      <div className="glass-card p-5 space-y-4">
+        <div className="flex items-center gap-2 text-xs font-semibold text-[var(--brand-ink)]">
+          <InternyraMark size={15} state="static" />
+          <span>Verification scope</span>
+        </div>
+        <div className="space-y-2">
+          <h3 className="text-sm font-semibold text-[var(--ink-primary)]">
+            Check an opportunity before replying or paying
+          </h3>
+          <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
+            Internyra inspects URL structure, redirects, fee pressure, and public corporate records—separating confirmed facts from unverified claims.
+          </p>
+        </div>
+        <div className="pt-3 border-t border-[var(--border-subtle)] space-y-2.5 text-xs text-[var(--ink-muted)]">
+          <p className="leading-relaxed">
+            Raw message text is discarded immediately after analysis completes.
+          </p>
+          <Link
+            href="/app/verify"
+            className="inline-flex items-center gap-1.5 font-semibold text-[var(--brand-ink)] hover:underline"
+          >
+            <span>Start an inspection</span>
+            <ChevronRight className="w-3.5 h-3.5" />
+          </Link>
+        </div>
+      </div>
+      </div>
+
       {/* Privacy & Safety Footnote */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-0)] px-5 py-4 text-xs text-[var(--ink-secondary)]">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 glass-card px-5 py-4 text-xs text-[var(--ink-secondary)]">
         <div className="flex items-start sm:items-center gap-2.5">
           <Lock className="w-4 h-4 text-[var(--status-verified-icon)] shrink-0 mt-0.5 sm:mt-0" />
           <p className="leading-relaxed">
@@ -469,7 +444,7 @@ function DashboardContent() {
         </div>
         <Link
           href="/app/settings"
-          className="text-xs font-semibold text-[var(--brand-primary)] hover:underline shrink-0"
+          className="text-xs font-semibold text-[var(--brand-ink)] hover:underline shrink-0"
         >
           Privacy &amp; settings
         </Link>

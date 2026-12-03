@@ -5,8 +5,8 @@ import { useRouter } from "next/navigation";
 import { Navbar } from "@/components/web/Navbar";
 import { Hero } from "@/components/web/Hero";
 import { AuthDialog, type AuthMode } from "@/components/auth/AuthDialog";
-import { Examines } from "@/components/web/Examines";
 import { VerificationWorkflow } from "@/components/web/VerificationWorkflow";
+import { ClaimSeparationBand } from "@/components/web/ClaimSeparationBand";
 import { ThreeSteps } from "@/components/web/ThreeSteps";
 import { FinalCta } from "@/components/web/FinalCta";
 import { FaqSection } from "@/components/web/FaqSection";
@@ -85,7 +85,7 @@ export default function HomePage() {
   };
 
   return (
-    <div className="flex min-h-screen flex-col bg-[var(--canvas)] text-[var(--ink-secondary)]">
+    <div className="flex min-h-screen flex-col bg-[var(--canvas)] text-[var(--ink-secondary)] overflow-x-clip">
       <Navbar
         onOpenLogin={() => {
           setAuthMode("login");
@@ -111,8 +111,8 @@ export default function HomePage() {
           </p>
         )}
 
-        <Examines />
         <VerificationWorkflow />
+        <ClaimSeparationBand />
         <ThreeSteps />
         <FinalCta />
         <FaqSection />

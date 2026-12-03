@@ -1,32 +1,30 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import EvidenceLensHero from "@/components/3d/EvidenceLensHero";
+import { InternyraMark } from "@/components/brand/InternyraMark";
 
 const STEPS = [
-  { n: "01", title: "Submit the opportunity.", body: "A link or a recruiter message. Your request is saved right away." },
-  { n: "02", title: "Examine the available evidence.", body: "After you sign in, the submission is researched. Each fact points to its source." },
-  { n: "03", title: "Understand what deserves a closer look.", body: "What was found, what is only claimed, what couldn’t be established, and what to do next." },
+  {
+    n: "01",
+    title: "Submit the opportunity.",
+    body: "Paste an internship link or recruiter message. Your request is saved privately right away.",
+  },
+  {
+    n: "02",
+    title: "Evidence is examined.",
+    body: "After you sign in, public corporate records and web sources are investigated. Every fact requires a source and quote.",
+  },
+  {
+    n: "03",
+    title: "Read what deserves a closer look.",
+    body: "Confirmed facts, sender claims, contradictions, unknowns, and clear next actions — all separated.",
+  },
 ];
 
-/**
- * Scroll-linked on wide screens: a tall track with a pinned (sticky) stage whose active step follows
- * scroll position. It never captures scrolling. On small screens and with reduced motion the same
- * three steps are simply listed, so nothing depends on the animation.
- */
 export function ThreeSteps() {
   const trackRef = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState(0);
   const [progress, setProgress] = useState(0);
-  // The 3D scene is only mounted where the pinned layout is shown; phones never download or run it.
-  const [wide, setWide] = useState(false);
-  useEffect(() => {
-    const mq = window.matchMedia("(min-width: 1024px)");
-    queueMicrotask(() => setWide(mq.matches));
-    const on = (e: MediaQueryListEvent) => setWide(e.matches);
-    mq.addEventListener("change", on);
-    return () => mq.removeEventListener("change", on);
-  }, []);
 
   useEffect(() => {
     const el = trackRef.current;
@@ -55,71 +53,97 @@ export function ThreeSteps() {
   }, []);
 
   return (
-    <section id="steps" className="bg-[var(--canvas)]">
-      {/* Wide screens: pinned, scroll-linked */}
-      <div ref={trackRef} className="steps-track relative hidden lg:block" style={{ height: "260vh" }}>
+    <section id="steps" className="scroll-mt-28 bg-[var(--canvas)] border-t border-[var(--border-subtle)]">
+      {/* Desktop: scroll-linked pinned layout */}
+      <div ref={trackRef} className="steps-track relative hidden lg:block" style={{ height: "200vh" }}>
         <div className="sticky top-0 flex h-screen items-center">
-          <div className="mx-auto grid w-full max-w-[1320px] grid-cols-12 items-center gap-10 px-10">
+          <div className="editorial-width grid grid-cols-12 items-center gap-14 w-full">
             <div className="col-span-5">
-              <h2 className="display text-6xl">
-                Three steps. <span className="serif font-normal text-[var(--brand-primary)]">One report.</span>
+              <p className="text-xs font-medium tracking-[0.08em] uppercase text-[var(--brand-ink)]">
+                How it works
+              </p>
+              <h2 className="display mt-4 text-[clamp(2rem,3.5vw,3rem)] text-[var(--ink-primary)]">
+                Three steps to{" "}
+                <span className="serif font-normal text-[var(--brand-ink)]">one</span>{" "}
+                evidence brief.
               </h2>
-              <ol className="relative mt-12 space-y-7 pl-0">
-                {/* Connecting line: fills as the steps advance. */}
-                <span aria-hidden="true" className="pointer-events-none absolute -left-5 top-2 bottom-2 w-px bg-[var(--ink-primary)]/10">
-                  <span className="absolute inset-x-0 top-0 origin-top bg-[var(--brand-primary)]" style={{ height: "100%", transform: `scaleY(${progress})` }} />
-                </span>
-                {STEPS.map((s, i) => (
-                  <li key={s.n} className={`flex gap-5 transition-opacity duration-500 ${i === active ? "opacity-100" : "opacity-85"}`} aria-current={i === active ? "step" : undefined}>
-                    <span className="font-mono text-sm pt-1.5 text-[#1e38be]">{s.n}</span>
-                    <span>
-                      <span className="block text-2xl font-semibold tracking-tight text-[var(--ink-primary)]">{s.title}</span>
-                      <span className="mt-1 block text-[var(--ink-secondary)]">{s.body}</span>
-                    </span>
-                  </li>
-                ))}
-              </ol>
             </div>
+
             <div className="col-span-7">
-              {wide ? <StepVisual active={active} progress={progress} /> : <div className="h-[540px]" />}
+              <div className="relative">
+                {/* Progress track */}
+                <div
+                  aria-hidden="true"
+                  className="absolute left-0 top-0 bottom-0 w-px bg-[var(--border-medium)]"
+                >
+                  <div
+                    className="w-full bg-[var(--brand-bright)] origin-top transition-transform duration-100"
+                    style={{ height: "100%", transform: `scaleY(${progress})` }}
+                  />
+                </div>
+
+                <ol className="space-y-10 pl-10">
+                  {STEPS.map((s, i) => {
+                    const isActive = i === active;
+                    return (
+                      <li
+                        key={s.n}
+                        className="transition-opacity duration-500"
+                        style={{ opacity: isActive ? 1 : 0.35 }}
+                        aria-current={isActive ? "step" : undefined}
+                      >
+                        <div className="flex items-center gap-3 mb-2">
+                          <InternyraMark
+                            size={20}
+                            state={isActive ? "scanning" : "static"}
+                            className={isActive ? "text-[var(--brand-ink)]" : "text-[var(--ink-muted)]"}
+                          />
+                          <span className="text-xs font-medium text-[var(--ink-muted)] tabular-nums">
+                            Step {s.n}
+                          </span>
+                        </div>
+                        <h3 className="display-alt text-2xl xl:text-3xl text-[var(--ink-primary)]">
+                          {s.title}
+                        </h3>
+                        <p className="mt-2 text-[15px] text-[var(--ink-secondary)] leading-relaxed max-w-md">
+                          {s.body}
+                        </p>
+                      </li>
+                    );
+                  })}
+                </ol>
+              </div>
             </div>
           </div>
         </div>
       </div>
 
-      {/* Small screens & reduced motion: plain list */}
-      <div className="mx-auto max-w-3xl px-4 py-20 sm:px-6 lg:hidden">
-        <h2 className="display text-4xl sm:text-5xl">
-          Three steps. <span className="serif font-normal text-[var(--brand-primary)]">One report.</span>
+      {/* Mobile: clean vertical list */}
+      <div className="editorial-width section-pad lg:hidden">
+        <p className="text-xs font-medium tracking-[0.08em] uppercase text-[var(--brand-ink)]">
+          How it works
+        </p>
+        <h2 className="display mt-3 text-[clamp(1.75rem,4vw,2.5rem)] text-[var(--ink-primary)]">
+          Three steps to one evidence brief.
         </h2>
         <ol className="mt-10 space-y-8">
           {STEPS.map((s) => (
-            <li key={s.n} className="flex gap-5 border-t border-[var(--ink-primary)]/10 pt-6">
-              <span className="pt-1 font-mono text-sm text-[var(--brand-primary)]">{s.n}</span>
-              <span>
-                <span className="block text-2xl font-semibold tracking-tight text-[var(--ink-primary)]">{s.title}</span>
-                <span className="mt-1 block text-[var(--ink-secondary)]">{s.body}</span>
+            <li key={s.n} className="flex gap-5 border-t border-[var(--border-light)] pt-6">
+              <span className="pt-1 text-sm font-bold text-[var(--brand-ink)] tabular-nums shrink-0">
+                {s.n}
               </span>
+              <div>
+                <h3 className="text-xl font-semibold tracking-tight text-[var(--ink-primary)]">
+                  {s.title}
+                </h3>
+                <p className="mt-1.5 text-[15px] text-[var(--ink-secondary)] leading-relaxed">
+                  {s.body}
+                </p>
+              </div>
             </li>
           ))}
         </ol>
       </div>
     </section>
-  );
-}
-
-/** The live instrument: its glass layers separate as the steps advance (progress drives the scene). */
-function StepVisual({ active, progress }: { active: number; progress: number }) {
-  return (
-    <div
-      className="relative h-[540px] overflow-hidden rounded-[2rem]"
-      style={{ background: "radial-gradient(120% 90% at 70% 20%, #2a3f9c 0%, #151a33 45%, #0d1020 100%)" }}
-    >
-      <EvidenceLensHero progress={progress} />
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1 bg-white/10" aria-hidden="true">
-        <div className="h-full bg-[var(--citrus)]" style={{ width: `${Math.round(progress * 100)}%` }} />
-      </div>
-      <span className="sr-only">Step {active + 1} of {STEPS.length}</span>
-    </div>
   );
 }

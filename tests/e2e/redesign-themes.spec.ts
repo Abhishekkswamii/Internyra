@@ -10,7 +10,7 @@ async function checkNoHorizontalOverflow(page: Page) {
 }
 
 test.describe("core & admin dual-theme redesign", () => {
-  test("light, dark, and system themes switch cleanly, persist across reload, and leave / in light theme", async ({ page }) => {
+  test("light, dark, and system themes switch cleanly and persist across / and /app routes", async ({ page }) => {
     const user = await createUserWithToken(uniqueEmail("theme"), PASSWORD);
     await logInViaUI(page, { email: user.email });
     await page.waitForURL("**/app", { timeout: 20_000 });
@@ -31,9 +31,11 @@ test.describe("core & admin dual-theme redesign", () => {
     await expect(page.locator("html")).toHaveClass(/\bdark\b/);
     await checkNoHorizontalOverflow(page);
 
-    // Verify public landing page / stays strictly out of dark mode
+    // Public landing page / also respects Dark mode & shows BirdHeroMedia poster cleanly
     await page.goto("/");
-    await expect(page.locator("html")).not.toHaveClass(/\bdark\b/);
+    await expect(page.locator("html")).toHaveClass(/\bdark\b/);
+    await expect(page.getByTestId("bird-hero-media")).toBeVisible();
+    await checkNoHorizontalOverflow(page);
 
     // Returning to /app restores persisted Dark preference
     await page.goto("/app");
@@ -187,5 +189,27 @@ test.describe("core & admin dual-theme redesign", () => {
 
     await page.getByRole("tab", { name: "Inspections" }).click();
     await checkNoHorizontalOverflow(page);
+  });
+
+  test("floating glass navbar stays detached and never overlaps anchor section headings on scroll", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/");
+
+    const header = page.locator("header").first();
+    const headerBox = await header.boundingBox();
+    expect(headerBox).toBeTruthy();
+    // Detached top margin (~14-20px) and not edge-to-edge full width (1440)
+    expect(headerBox!.y).toBeGreaterThanOrEqual(10);
+    expect(headerBox!.width).toBeLessThan(1400);
+
+    for (const sectionId of ["workflow", "steps", "faq"]) {
+      const link = page.getByRole("navigation", { name: "Sections" }).locator(`a[href="#${sectionId}"]`);
+      await link.click();
+      await page.waitForTimeout(450);
+
+      const navBottom = await header.evaluate((el) => el.getBoundingClientRect().bottom);
+      const headingTop = await page.locator(`#${sectionId} h2`).first().evaluate((el) => el.getBoundingClientRect().top);
+      expect(headingTop).toBeGreaterThanOrEqual(navBottom + 8);
+    }
   });
 });

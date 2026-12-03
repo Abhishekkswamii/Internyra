@@ -2,7 +2,7 @@
 
 import React, { useEffect, useRef } from "react";
 
-type Variant = "reveal" | "mask-reveal";
+type Variant = "reveal" | "mask-reveal" | "reveal-slide" | "reveal-scale" | "float-in" | "blur-in";
 
 /**
  * Adds `is-in` once the element scrolls into view. The CSS only hides content when JS is running

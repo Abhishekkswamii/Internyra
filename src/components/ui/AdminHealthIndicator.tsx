@@ -70,28 +70,27 @@ export function AdminHealthIndicator({
   const Icon = cfg.icon;
 
   return (
-    <div className="flex flex-col sm:flex-row sm:items-center justify-between p-4 rounded-xl border border-[var(--border-light)] bg-[var(--surface-0)] gap-3">
-      <div className="space-y-0.5 min-w-0">
-        <div className="flex items-center gap-2">
+    <div className="flex flex-col justify-between p-4 glass-card gap-2">
+      <div className="flex items-center justify-between gap-2.5">
+        <div className="flex items-center gap-2 min-w-0">
           <span className={`w-2 h-2 rounded-full ${cfg.dot} shrink-0`} aria-hidden="true" />
           <h4 className="text-sm font-semibold text-[var(--ink-primary)] truncate">{name}</h4>
         </div>
-        {detail && <p className="text-xs text-[var(--ink-secondary)] pl-4">{detail}</p>}
-      </div>
-
-      <div className="flex items-center gap-2.5 self-start sm:self-center pl-4 sm:pl-0 shrink-0">
-        {lastChecked && (
-          <span className="text-xs font-mono text-[var(--ink-muted)]">
-            {lastChecked}
-          </span>
-        )}
         <span
-          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium border ${cfg.bg} ${cfg.text} ${cfg.border}`}
+          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium border shrink-0 ${cfg.bg} ${cfg.text} ${cfg.border}`}
         >
           <Icon className="w-3.5 h-3.5" aria-hidden="true" />
           <span>{statusLabel || status}</span>
         </span>
       </div>
+      {(detail || lastChecked) && (
+        <div className="flex items-center justify-between gap-2 pl-4 text-xs">
+          {detail ? <p className="text-[var(--ink-secondary)] leading-relaxed">{detail}</p> : <span />}
+          {lastChecked && (
+            <span className="text-[11px] text-[var(--ink-muted)] shrink-0">{lastChecked}</span>
+          )}
+        </div>
+      )}
     </div>
   );
 }

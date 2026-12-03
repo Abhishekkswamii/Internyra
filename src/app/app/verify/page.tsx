@@ -9,6 +9,7 @@ import { validateUrl } from "@/lib/engine/url";
 import { MIN_TEXT_LENGTH } from "@/lib/engine/request";
 import { MAX_TEXT_LENGTH } from "@/lib/engine/text";
 import { AppPageHeader } from "@/components/ui/AppPageHeader";
+import { InternyraMark } from "@/components/brand/InternyraMark";
 
 export default function VerifyPage() {
   const api = useApi();
@@ -66,8 +67,7 @@ export default function VerifyPage() {
     <div className="mx-auto max-w-2xl space-y-6 animate-fade-in pb-12">
       <AppPageHeader
         title="New inspection"
-        eyebrow="Verification engine"
-        description="Submit a link or paste a recruiter message. We research company identity, listing evidence, and known caution signals across public sources."
+        eyebrow="Submit an opportunity"
       />
 
       {/* Privacy & Security Notice */}
@@ -77,7 +77,7 @@ export default function VerifyPage() {
       >
         <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-[var(--status-review-icon)]" aria-hidden="true" />
         <p>
-          <strong>Confidentiality notice:</strong> Remove personal identifiers such as passwords, OTPs, banking details, and ID numbers before submitting. Submitted text is discarded once your report finishes.
+          <strong>Confidentiality notice:</strong> You paste the text directly yourself. Remove passwords, OTPs, banking details, and ID numbers before submitting. Submitted message text is discarded once your report finishes.
         </p>
       </div>
 
@@ -85,7 +85,7 @@ export default function VerifyPage() {
       <div
         role="group"
         aria-label="What are you checking?"
-        className="inline-flex rounded-xl border border-[var(--border-light)] bg-[var(--surface-1)] p-1 text-xs font-medium"
+        className="inline-flex rounded-full border border-[var(--border-light)] bg-[var(--surface-1)] p-1 text-xs font-medium"
       >
         <button
           type="button"
@@ -94,7 +94,7 @@ export default function VerifyPage() {
             setMode("link");
             setError(null);
           }}
-          className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 transition-all ${
+          className={`inline-flex items-center gap-2 rounded-full px-4 py-1.5 transition-all ${
             mode === "link"
               ? "bg-[var(--surface-0)] text-[var(--ink-primary)] font-semibold shadow-xs"
               : "text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
@@ -110,7 +110,7 @@ export default function VerifyPage() {
             setMode("message");
             setError(null);
           }}
-          className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 transition-all ${
+          className={`inline-flex items-center gap-2 rounded-full px-4 py-1.5 transition-all ${
             mode === "message"
               ? "bg-[var(--surface-0)] text-[var(--ink-primary)] font-semibold shadow-xs"
               : "text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
@@ -143,7 +143,7 @@ export default function VerifyPage() {
       {/* Submission Form */}
       <form
         onSubmit={submit}
-        className="space-y-5 rounded-2xl border border-[var(--border-light)] bg-[var(--surface-0)] p-5 sm:p-7"
+        className="space-y-5 glass-card p-5 sm:p-7"
         noValidate
       >
         {mode === "link" ? (
@@ -188,11 +188,13 @@ export default function VerifyPage() {
           </div>
         )}
 
-        <div className="pt-3 border-t border-[var(--border-subtle)] space-y-3">
-          <p className="text-xs font-medium text-[var(--ink-muted)]">
-            Optional context (helps narrow company and recruiter corroboration)
-          </p>
-          <div className="grid gap-4 sm:grid-cols-2">
+        <details className="pt-3 border-t border-[var(--border-subtle)] group">
+          <summary className="cursor-pointer list-none text-xs font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] flex items-center justify-between [&::-webkit-details-marker]:hidden">
+            <span>Optional context (helps narrow company and recruiter corroboration)</span>
+            <span className="text-[var(--brand-ink)] group-open:hidden">+ Add details</span>
+            <span className="text-[var(--ink-muted)] hidden group-open:inline">− Hide details</span>
+          </summary>
+          <div className="grid gap-4 sm:grid-cols-2 mt-4">
             <div>
               <label htmlFor="v-co" className={labelClasses}>
                 Company name
@@ -250,16 +252,17 @@ export default function VerifyPage() {
               />
             </div>
           </div>
-        </div>
+        </details>
 
         <div className="flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-[var(--border-subtle)]">
-          <p className="text-xs text-[var(--ink-muted)]">
-            Typically completes in 10–25 seconds using live web sources.
+          <p className="inline-flex items-center gap-2 text-xs text-[var(--ink-muted)]">
+            <InternyraMark size={16} state={busy ? "scanning" : "static"} className="text-[var(--brand-ink)]" />
+            <span>Typically completes in 10–25 seconds from accessible public sources.</span>
           </p>
           <button
             type="submit"
             disabled={busy || !online}
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--brand-primary)] px-6 py-2.5 text-xs sm:text-sm font-semibold text-white transition-all hover:bg-[var(--brand-secondary)] shadow-xs active:scale-[0.98] disabled:opacity-50"
+            className="inline-flex items-center justify-center gap-2 rounded-full bg-[var(--brand-primary)] px-6 py-2.5 text-xs sm:text-sm font-semibold text-white transition-all hover:bg-[var(--brand-hover)] shadow-xs active:scale-[0.98] disabled:opacity-50"
           >
             {busy ? <RotateCw className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}
             <span>{busy ? "Analyzing…" : "Run inspection"}</span>

@@ -49,7 +49,7 @@ function NotFound({ invalid }: { invalid: boolean }) {
       </p>
       <Link
         href="/app"
-        className="inline-flex items-center gap-2 rounded-xl bg-[var(--brand-primary)] px-4 py-2 text-xs font-semibold text-white hover:bg-[var(--brand-secondary)] transition-colors"
+        className="inline-flex items-center gap-2 rounded-xl bg-[var(--brand-primary)] px-4 py-2 text-xs font-semibold text-white hover:bg-[var(--brand-hover)] transition-colors"
       >
         <ChevronLeft className="w-4 h-4" />
         <span>Back to workspace</span>
@@ -75,7 +75,7 @@ function FindingCard({ finding, onEvidence }: { finding: Finding; onEvidence: (i
   const Icon = sev.icon;
   return (
     <div
-      className="rounded-2xl border border-[var(--border-light)] bg-[var(--surface-0)] p-4 sm:p-5 space-y-3"
+      className="glass-card p-4 sm:p-5 space-y-3"
       data-testid="finding-card"
     >
       <div className="flex items-start gap-2.5">
@@ -315,7 +315,7 @@ function ReportDetailContent() {
 
       {/* Local Heuristic & Structural Checks (Collapsed cleanly beneath ResearchPanel when live research exists) */}
       {report && a && s && currentCase && (
-      <section className="rounded-2xl border border-[var(--border-light)] bg-[var(--surface-0)] overflow-hidden">
+      <section className="glass-card overflow-hidden">
         {hasResearch && (
           <button
             type="button"

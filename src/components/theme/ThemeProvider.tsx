@@ -1,12 +1,12 @@
 "use client";
 
-import React, { Suspense, createContext, useCallback, useContext, useEffect, useState } from "react";
-import { usePathname } from "next/navigation";
+import React, { createContext, useCallback, useContext, useEffect, useSyncExternalStore } from "react";
 
 export type ThemePreference = "light" | "dark" | "system";
 export type ResolvedTheme = "light" | "dark";
 
 const STORAGE_KEY = "internyra-theme";
+const THEME_EVENT = "internyra-theme-change";
 
 interface ThemeContextValue {
   preference: ThemePreference;
@@ -29,9 +29,26 @@ function readStoredPreference(): ThemePreference {
   return "light";
 }
 
-function getSystemTheme(): ResolvedTheme {
+function subscribePreference(onStoreChange: () => void) {
+  if (typeof window === "undefined") return () => {};
+  window.addEventListener("storage", onStoreChange);
+  window.addEventListener(THEME_EVENT, onStoreChange);
+  return () => {
+    window.removeEventListener("storage", onStoreChange);
+    window.removeEventListener(THEME_EVENT, onStoreChange);
+  };
+}
+
+function getSystemThemeSnapshot(): ResolvedTheme {
   if (typeof window === "undefined" || !window.matchMedia) return "light";
   return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+}
+
+function subscribeSystemTheme(onStoreChange: () => void) {
+  if (typeof window === "undefined" || !window.matchMedia) return () => {};
+  const mq = window.matchMedia("(prefers-color-scheme: dark)");
+  mq.addEventListener("change", onStoreChange);
+  return () => mq.removeEventListener("change", onStoreChange);
 }
 
 function applyRootTheme(resolved: ResolvedTheme) {
@@ -48,52 +65,35 @@ function applyRootTheme(resolved: ResolvedTheme) {
   }
 }
 
-function ThemeRouteObserver({ onLandingChange }: { onLandingChange: (isLanding: boolean) => void }) {
-  const pathname = usePathname();
-  useEffect(() => {
-    onLandingChange(pathname === "/");
-  }, [pathname, onLandingChange]);
-  return null;
-}
-
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const [isLanding, setIsLanding] = useState<boolean>(() =>
-    typeof window !== "undefined" ? window.location.pathname === "/" : false
+  const preference = useSyncExternalStore(
+    subscribePreference,
+    readStoredPreference,
+    (): ThemePreference => "light"
   );
-  const [preference, setPreferenceState] = useState<ThemePreference>(readStoredPreference);
-  const [systemTheme, setSystemTheme] = useState<ResolvedTheme>(getSystemTheme);
+  const systemTheme = useSyncExternalStore(
+    subscribeSystemTheme,
+    getSystemThemeSnapshot,
+    (): ResolvedTheme => "light"
+  );
 
-  useEffect(() => {
-    if (typeof window === "undefined" || !window.matchMedia) return;
-    const mq = window.matchMedia("(prefers-color-scheme: dark)");
-    const update = () => setSystemTheme(mq.matches ? "dark" : "light");
-    update();
-    mq.addEventListener("change", update);
-    return () => mq.removeEventListener("change", update);
-  }, []);
-
-  const resolved: ResolvedTheme = isLanding
-    ? "light"
-    : preference === "system"
-      ? systemTheme
-      : preference;
+  const resolved: ResolvedTheme = preference === "system" ? systemTheme : preference;
 
   useEffect(() => {
     applyRootTheme(resolved);
   }, [resolved]);
 
   const setPreference = useCallback((pref: ThemePreference) => {
-    setPreferenceState(pref);
     try {
       window.localStorage.setItem(STORAGE_KEY, pref);
     } catch {}
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new Event(THEME_EVENT));
+    }
   }, []);
 
   return (
     <ThemeContext.Provider value={{ preference, resolved, setPreference }}>
-      <Suspense fallback={null}>
-        <ThemeRouteObserver onLandingChange={setIsLanding} />
-      </Suspense>
       {children}
     </ThemeContext.Provider>
   );

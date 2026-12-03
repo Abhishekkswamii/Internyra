@@ -52,7 +52,7 @@ export function ConfirmDialog({
     >
       <div
         ref={dialogRef}
-        className="w-full max-w-md rounded-2xl border border-[var(--border-light)] bg-[var(--surface-0)] p-6 shadow-xl space-y-4 animate-scale-in"
+        className="w-full max-w-md glass-card p-6 shadow-xl space-y-4 animate-scale-in"
       >
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3">
@@ -103,7 +103,7 @@ export function ConfirmDialog({
             className={`px-4 py-2 rounded-xl text-xs font-semibold text-white shadow-xs disabled:opacity-50 transition-colors ${
               isDestructive
                 ? "bg-[var(--status-risk-text)] hover:opacity-90"
-                : "bg-[var(--brand-primary)] hover:bg-[var(--brand-secondary)]"
+                : "bg-[var(--brand-primary)] hover:bg-[var(--brand-hover)]"
             }`}
           >
             {busy ? "Processing…" : confirmLabel}

@@ -6,13 +6,13 @@ import {
   AlertCircle,
   ChevronLeft,
   Clock,
-  Loader2,
   PauseCircle,
   Play,
   RotateCw,
   Trash2,
 } from "lucide-react";
 import type { Inspection } from "@/lib/inspections-client";
+import { InternyraMark } from "@/components/brand/InternyraMark";
 import { formatDateTime } from "./meta";
 
 interface Props {
@@ -52,7 +52,7 @@ export function InspectionStatusView({
         <span>Return to workspace</span>
       </Link>
 
-      <div className="space-y-5 rounded-2xl border border-[var(--border-light)] bg-[var(--surface-0)] p-6 sm:p-8">
+      <div className="space-y-5 glass-card p-6 sm:p-8">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] pb-3 text-xs">
           <span className="font-medium text-[var(--ink-muted)]">
             Submission target
@@ -64,8 +64,8 @@ export function InspectionStatusView({
 
         {running ? (
           <div role="status" className="flex items-start gap-4">
-            <div className="grid place-items-center w-10 h-10 rounded-xl bg-[var(--surface-accent)] text-[var(--brand-primary)] shrink-0">
-              <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
+            <div className="grid place-items-center w-10 h-10 rounded-xl bg-[var(--surface-accent)] text-[var(--brand-secondary)] shrink-0">
+              <InternyraMark size={24} state="scanning" />
             </div>
             <div className="space-y-1.5">
               <h1 className="text-lg font-semibold text-[var(--ink-primary)]">Running verification</h1>
@@ -157,7 +157,7 @@ export function InspectionStatusView({
               type="button"
               onClick={onStart}
               disabled={aiEnabled === false}
-              className="inline-flex items-center gap-2 rounded-xl bg-[var(--brand-primary)] px-4 py-2 text-xs font-semibold text-white transition-all hover:bg-[var(--brand-secondary)] disabled:cursor-not-allowed disabled:opacity-50 shadow-xs"
+              className="inline-flex items-center gap-2 rounded-xl bg-[var(--brand-primary)] px-4 py-2 text-xs font-semibold text-white transition-all hover:bg-[var(--brand-hover)] disabled:cursor-not-allowed disabled:opacity-50 shadow-xs"
             >
               {inspection.status === "failed" ? (
                 <RotateCw className="h-3.5 w-3.5" aria-hidden="true" />

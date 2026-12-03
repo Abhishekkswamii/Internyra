@@ -1,29 +1,37 @@
 /**
- * Original hero media (public/images/internyra/). The still exists; the intro/loop film does not yet
- * (see docs/INTERNYRA_MEDIA_GENERATION_BRIEF.md), so the hero shows the still alone. When `intro` and
- * `loop` are added, HeroMedia plays poster -> intro -> loop automatically.
+ * Original visual media for Internyra.
+ * The Bird / Iris poster lives under public/images/brand/.
+ * Drop future owner-supplied Google Flow videos at the documented paths under
+ * public/media/ and populate videoWebm/videoMp4 on HERO_BIRD_MEDIA to activate playback.
  */
 export interface HeroMediaConfig {
-  /** Still shown before playback, under reduced motion, and if video fails. */
   poster: string;
-  /** Smaller still for phones. */
   posterMobile?: string;
-  /** Short intro clip. Playback starts muted and inline. */
   intro?: string;
-  /** Seamless loop, loaded only after the intro has started playing. */
   loop?: string;
+  videoWebm?: string;
+  videoMp4?: string;
   width: number;
   height: number;
   alt: string;
 }
 
-export const HERO_MEDIA: HeroMediaConfig | null = {
-  poster: "/images/internyra/hero-inspection-instrument.webp",
-  posterMobile: "/images/internyra/hero-inspection-instrument-640w.webp",
-  width: 1264,
-  height: 848,
-  alt: "A precision optical inspection instrument with a glass lens, scanning several thin translucent sheets of paper with a beam of blue light.",
+export const EXPECTED_HERO_VIDEO_PATHS = {
+  webm: "/media/internyra-bird-hero.webm",
+  mp4: "/media/internyra-bird-hero.mp4",
+} as const;
+
+export const HERO_BIRD_MEDIA: HeroMediaConfig = {
+  poster: "/images/brand/internyra-hero-scene.webp",
+  posterMobile: "/images/brand/internyra-hero-scene-mobile.webp",
+  // Set `videoWebm: EXPECTED_HERO_VIDEO_PATHS.webm` / `videoMp4: EXPECTED_HERO_VIDEO_PATHS.mp4`
+  // once the owner exports and adds those files to public/media/.
+  width: 1920,
+  height: 1080,
+  alt: "Documentary wildlife photograph of an indigo-sapphire songbird perched on a lichen-dappled branch amid pine foliage and morning valley mist, symbolising a precision optical inspection instrument iris.",
 };
+
+export const HERO_MEDIA: HeroMediaConfig = HERO_BIRD_MEDIA;
 
 export const IMAGES = {
   desk: {

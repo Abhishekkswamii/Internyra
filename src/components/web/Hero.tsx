@@ -1,15 +1,16 @@
 "use client";
 
 import { useOnline } from "@/lib/pwa/pwa-state";
-import React, { useState } from "react";
-import { ArrowRight, RotateCw } from "lucide-react";
+import React, { useCallback, useRef, useState } from "react";
+import Link from "next/link";
+import { ArrowDownRight, ArrowRight, RotateCw } from "lucide-react";
 import { validateUrl } from "@/lib/engine/url";
 import { MIN_TEXT_LENGTH } from "@/lib/engine/request";
 import { saveDraft, type SubmissionDraft } from "@/lib/persistence/browser";
 import type { VerificationRequest } from "@/types/verification";
-import EvidenceLensHero from "@/components/3d/EvidenceLensHero";
-import { HeroMedia } from "@/components/web/HeroMedia";
-import { HERO_MEDIA } from "@/lib/media";
+import { BirdHeroMedia } from "@/components/web/BirdHeroMedia";
+
+import { HERO_BIRD_MEDIA } from "@/lib/media";
 
 interface HeroProps {
   onSubmit: (request: VerificationRequest) => void;
@@ -22,9 +23,19 @@ export function Hero({ onSubmit, isRunning, initialDraft }: HeroProps) {
   const [tabChoice, setTabChoice] = useState<"link" | "message" | null>(null);
   const [draftOverride, setDraftOverride] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState("");
+  const heroRef = useRef<HTMLElement>(null);
 
   const activeTab: "link" | "message" = tabChoice ?? (initialDraft?.kind === "message" ? "message" : "link");
   const inputValue = draftOverride ?? (initialDraft?.kind === "message" ? initialDraft.text : initialDraft?.url) ?? "";
+
+  // Mouse spotlight tracking
+  const handleMouseMove = useCallback((e: React.MouseEvent) => {
+    const el = heroRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    el.style.setProperty("--mouse-x", `${e.clientX - rect.left}px`);
+    el.style.setProperty("--mouse-y", `${e.clientY - rect.top}px`);
+  }, []);
 
   const submit = (value: string, kind: "link" | "message") => {
     const trimmed = value.trim();
@@ -61,8 +72,10 @@ export function Hero({ onSubmit, isRunning, initialDraft }: HeroProps) {
         setErrorMessage("");
       }}
       aria-pressed={activeTab === mode}
-      className={`rounded-full px-3 py-1 text-sm font-medium transition-colors ${
-        activeTab === mode ? "bg-[var(--ink-primary)] text-white" : "text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
+      className={`rounded-full px-3.5 py-1 text-xs font-medium transition-colors ${
+        activeTab === mode
+          ? "bg-[var(--brand-primary)] text-white"
+          : "text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
       }`}
     >
       {label}
@@ -70,14 +83,71 @@ export function Hero({ onSubmit, isRunning, initialDraft }: HeroProps) {
   );
 
   return (
-    <section className="relative bg-[var(--canvas)] pt-6 pb-16 md:pt-10 md:pb-24">
-      <div className="mx-auto grid max-w-[1320px] items-center gap-10 px-4 sm:px-6 lg:grid-cols-[minmax(0,45fr)_minmax(0,55fr)] lg:gap-14 lg:px-10">
-        <div className="relative z-10">
-          <h1 className="display hero-rise text-[2.6rem] sm:text-6xl xl:text-[4.25rem]">
-            Check the internship <span className="serif font-normal text-[var(--brand-primary)]">before</span> you share anything.
+    <section
+      ref={heroRef}
+      onMouseMove={handleMouseMove}
+      className="spotlight-container relative overflow-hidden bg-[var(--canvas)] pt-32 pb-14 sm:pt-36 sm:pb-20 lg:min-h-[720px] xl:min-h-[800px] lg:pt-40 lg:pb-24 flex flex-col justify-center"
+    >
+      {/* Radial glow orb — warm accent behind hero content */}
+      <div
+        className="pointer-events-none absolute top-1/4 left-1/3 -translate-x-1/2 w-[800px] h-[800px] rounded-full opacity-40 dark:opacity-25 -z-0"
+        style={{ background: "radial-gradient(circle at center, rgba(43, 96, 144, 0.07), transparent 65%)", filter: "blur(60px)" }}
+        aria-hidden="true"
+      />
+
+      {/* Full-bleed wildlife film canvas */}
+      <div className="hero-stage pointer-events-none select-none order-2 lg:order-none mx-4 sm:mx-6 mt-10 lg:mx-0 lg:mt-0 relative aspect-[3/4] sm:aspect-[16/10] max-h-[460px] rounded-3xl overflow-hidden lg:aspect-auto lg:max-h-none lg:rounded-none lg:absolute lg:inset-0 lg:z-0">
+        <BirdHeroMedia
+          media={HERO_BIRD_MEDIA}
+          fullBleed
+          focalClass="object-cover object-center lg:object-[74%_40%]"
+          style={{ filter: "contrast(1.04) brightness(0.97)" }}
+        />
+        {/* Mobile dark overlay */}
+        <div
+          className="pointer-events-none hidden dark:block lg:dark:hidden absolute inset-0 bg-gradient-to-t from-[#141518]/70 via-transparent to-[#141518]/35"
+          aria-hidden="true"
+        />
+        {/* Desktop light overlay — warm parchment fade */}
+        <div
+          className="hidden lg:block dark:hidden absolute inset-0"
+          aria-hidden="true"
+          style={{
+            background:
+              "linear-gradient(100deg, rgba(253,251,247,0.95) 0%, rgba(253,251,247,0.80) 36%, rgba(253,251,247,0.22) 62%, rgba(253,251,247,0.0) 100%), linear-gradient(180deg, rgba(253,251,247,0.40) 0%, transparent 22%, transparent 76%, rgba(253,251,247,0.94) 100%)",
+          }}
+        />
+        {/* Desktop dark overlay — warm charcoal fade */}
+        <div
+          className="hidden lg:dark:block absolute inset-0"
+          aria-hidden="true"
+          style={{
+            background:
+              "linear-gradient(100deg, rgba(20,21,24,0.96) 0%, rgba(20,21,24,0.82) 40%, rgba(20,21,24,0.32) 70%, rgba(20,21,24,0.18) 100%), linear-gradient(180deg, rgba(20,21,24,0.52) 0%, transparent 24%, transparent 72%, rgba(20,21,24,0.96) 100%)",
+          }}
+        />
+      </div>
+
+      {/* Hero Content */}
+      <div className="relative z-10 order-1 lg:order-none editorial-width">
+        <div className="max-w-xl lg:max-w-[600px]">
+          <div className="hero-rise mb-8">
+            <span className="eyebrow text-[var(--ink-muted)]">Evidence-based verification</span>
+          </div>
+
+          <h1 className="display hero-rise text-[clamp(3rem,7vw,6rem)] text-balance text-[var(--ink-primary)]" style={{ lineHeight: 0.94 }}>
+            Look closer{" "}
+            <span className="serif font-normal text-[var(--brand-ink)]">
+              before
+            </span>{" "}
+            you leap.
           </h1>
-          <p className="hero-rise mt-5 max-w-md text-lg leading-relaxed text-[var(--ink-secondary)]" style={{ ["--d" as string]: "90ms" }}>
-            Paste a link or a recruiter message. See what Internyra found, and what it couldn&apos;t check.
+
+          <p
+            className="hero-rise mt-8 max-w-md text-[15px] sm:text-[1.05rem] leading-[1.7] text-[var(--ink-secondary)]"
+            style={{ ["--d" as string]: "90ms" }}
+          >
+            Investigate the company, the offer, and the claims — before you apply, pay, or share personal information.
           </p>
 
           <form
@@ -85,10 +155,10 @@ export function Hero({ onSubmit, isRunning, initialDraft }: HeroProps) {
               e.preventDefault();
               if (!isRunning) submit(inputValue, activeTab);
             }}
-            className="mt-8 max-w-xl"
+            className="mt-10 max-w-[520px]"
             noValidate
           >
-            <div className="flex items-center gap-2 rounded-full border border-[var(--ink-primary)]/15 bg-white p-1.5 pl-5 shadow-[0_10px_40px_-18px_rgba(21,25,37,0.35)] transition-shadow focus-within:border-[var(--brand-primary)] focus-within:shadow-[0_10px_40px_-14px_rgba(52,93,255,0.45)]">
+            <div className="flex items-center gap-2 rounded-full glass-capsule p-1.5 pl-5 transition-all focus-within:ring-2 focus-within:ring-[var(--brand-primary)]/40">
               <input
                 id="guest-input"
                 type={activeTab === "link" ? "url" : "text"}
@@ -97,7 +167,7 @@ export function Hero({ onSubmit, isRunning, initialDraft }: HeroProps) {
                 value={inputValue}
                 onChange={(e) => handleChange(e.target.value)}
                 placeholder={activeTab === "link" ? "Paste the internship link" : "Paste the recruiter message"}
-                className="min-w-0 flex-1 bg-transparent py-2.5 text-base text-[var(--ink-primary)] placeholder-[var(--ink-muted)] focus:outline-none"
+                className="scroll-mt-28 min-w-0 flex-1 bg-transparent py-2.5 text-sm sm:text-[15px] text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none"
                 aria-label={activeTab === "link" ? "Internship link to check" : "Recruiter message to check"}
                 aria-invalid={errorMessage ? true : undefined}
                 aria-describedby={errorMessage ? "guest-input-error" : undefined}
@@ -106,7 +176,7 @@ export function Hero({ onSubmit, isRunning, initialDraft }: HeroProps) {
                 type="submit"
                 disabled={isRunning || !online}
                 title={online ? undefined : "You're offline"}
-                className="btn-primary h-12 shrink-0 px-5 text-sm"
+                className="btn-primary h-11 sm:h-12 shrink-0 px-6 text-sm"
                 aria-label={isRunning ? "Running check…" : "Inspect"}
               >
                 {isRunning ? (
@@ -120,38 +190,26 @@ export function Hero({ onSubmit, isRunning, initialDraft }: HeroProps) {
               </button>
             </div>
             {errorMessage && (
-              <p id="guest-input-error" role="alert" className="mt-2 pl-5 text-sm font-medium text-[var(--status-risk-text)]">
+              <p id="guest-input-error" role="alert" className="mt-2.5 pl-5 text-sm font-medium text-[var(--status-risk-text)]">
                 {errorMessage}
               </p>
             )}
           </form>
 
-          <div className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-2 text-xs text-[var(--ink-muted)] font-mono">
-            <div className="flex rounded-full bg-[var(--neutral-muted)] p-0.5">
+          <div className="mt-4 flex flex-wrap items-center gap-4 max-w-[520px]">
+            <div className="flex rounded-full bg-[var(--surface-0)]/72 dark:bg-[var(--surface-0)]/30 border border-[var(--border-light)] backdrop-blur-md p-0.5">
               {modeButton("link", "Link")}
               {modeButton("message", "Message")}
             </div>
-            <span className="ml-2">
-              Supports live internship links, recruiter WhatsApp/Telegram messages, and offer letter text.
-            </span>
+            <Link
+              href="#workflow"
+              className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-medium text-[var(--warm-accent)] dark:text-[var(--warm-accent)] hover:underline"
+            >
+              <span>How it works</span>
+              <ArrowDownRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </Link>
           </div>
         </div>
-
-        {HERO_MEDIA ? (
-          // Original photography leads the hero; the 3D instrument appears later as a supporting scene.
-          <div className="hero-stage relative overflow-hidden rounded-[2rem] bg-[var(--ink-primary)] shadow-[0_40px_90px_-50px_rgba(21,25,37,0.6)]">
-            <HeroMedia media={HERO_MEDIA} />
-          </div>
-        ) : (
-          /* No generated media yet: the real-time instrument stands in. Dark glass shows best on ink. */
-          <div
-            className="hero-stage relative h-[380px] overflow-hidden rounded-[2rem] sm:h-[480px] lg:h-[640px]"
-            style={{ background: "radial-gradient(120% 90% at 70% 20%, #2a3f9c 0%, #151a33 45%, #0d1020 100%)" }}
-          >
-            <div className="pointer-events-none absolute -right-16 -top-16 h-64 w-64 rounded-full bg-[var(--citrus)] opacity-[0.16] blur-3xl" />
-            <EvidenceLensHero />
-          </div>
-        )}
       </div>
     </section>
   );

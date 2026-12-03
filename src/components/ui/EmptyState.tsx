@@ -1,6 +1,7 @@
 import React from "react";
 import Link from "next/link";
-import { type LucideIcon, FileSearch } from "lucide-react";
+import { type LucideIcon } from "lucide-react";
+import { InternyraMark } from "@/components/brand/InternyraMark";
 
 export interface EmptyStateProps {
   icon?: LucideIcon;
@@ -15,7 +16,7 @@ export interface EmptyStateProps {
 }
 
 export function EmptyState({
-  icon: Icon = FileSearch,
+  icon: Icon,
   imageSrc,
   imageAlt = "",
   title,
@@ -26,11 +27,11 @@ export function EmptyState({
   testId = "empty-state",
 }: EmptyStateProps) {
   const ctaClass =
-    "inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--brand-primary)] px-4.5 py-2.5 text-xs sm:text-sm font-semibold text-white transition-all hover:bg-[var(--brand-secondary)] shadow-xs";
+    "inline-flex items-center justify-center gap-2 rounded-full bg-[var(--brand-primary)] px-5 py-2.5 text-xs sm:text-sm font-semibold text-white transition-all hover:bg-[var(--brand-hover)] active:scale-[0.985] shadow-xs";
 
   return (
     <div
-      className="rounded-2xl border border-[var(--border-light)] bg-[var(--surface-0)] p-8 sm:p-12 text-center max-w-xl mx-auto space-y-5"
+      className="glass-card p-8 sm:p-12 text-center max-w-xl mx-auto space-y-5"
       data-testid={testId}
     >
       {imageSrc ? (
@@ -49,10 +50,10 @@ export function EmptyState({
         </div>
       ) : (
         <div
-          className="mx-auto grid place-items-center w-12 h-12 rounded-2xl bg-[var(--surface-2)] border border-[var(--border-subtle)] text-[var(--ink-muted)]"
+          className="mx-auto grid place-items-center w-14 h-14 rounded-full bg-[var(--surface-1)] border border-[var(--border-light)] text-[var(--brand-ink)]"
           aria-hidden="true"
         >
-          <Icon className="w-6 h-6" />
+          {Icon ? <Icon className="w-6 h-6" /> : <InternyraMark size={28} state="idle" />}
         </div>
       )}
 

@@ -55,17 +55,17 @@ function DesktopNav() {
             key={item.href}
             href={item.href}
             aria-current={isActive ? "page" : undefined}
-            className={`group flex items-center justify-between px-3 py-2 rounded-lg text-[13px] transition-colors ${
+            className={`group flex items-center justify-between px-3 py-2 rounded-full text-[13px] transition-colors ${
               isActive
-                ? "bg-[var(--surface-accent)] text-[var(--brand-secondary)] font-semibold"
-                : "text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-1)] font-medium"
+                ? "bg-[var(--ink-primary)]/[0.08] dark:bg-white/[0.11] text-[var(--ink-primary)] font-semibold"
+                : "text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--ink-primary)]/[0.04] dark:hover:bg-white/[0.05] font-medium"
             }`}
           >
             <div className="flex items-center gap-2.5 min-w-0">
               <Icon
                 className={`w-4 h-4 shrink-0 transition-colors ${
                   isActive
-                    ? "text-[var(--brand-secondary)]"
+                    ? "text-[var(--brand-ink)]"
                     : "text-[var(--ink-muted)] group-hover:text-[var(--ink-primary)]"
                 }`}
                 aria-hidden="true"
@@ -99,11 +99,12 @@ function MobileNav() {
     <nav
       aria-label="Primary"
       data-testid="bottom-nav"
-      className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-[var(--surface-0)]/95 backdrop-blur-md border-t border-[var(--border-light)] px-2 pt-1.5 flex items-center justify-around"
+      className="md:hidden fixed inset-x-3 z-40 rounded-full glass-capsule px-2 py-1 flex items-center justify-around"
       style={{
-        paddingBottom: "max(env(safe-area-inset-bottom), 8px)",
-        paddingLeft: "max(env(safe-area-inset-left), 8px)",
-        paddingRight: "max(env(safe-area-inset-right), 8px)",
+        bottom: "max(env(safe-area-inset-bottom), 10px)",
+        paddingBottom: "max(env(safe-area-inset-bottom), 6px)",
+        marginLeft: "env(safe-area-inset-left, 0px)",
+        marginRight: "env(safe-area-inset-right, 0px)",
       }}
     >
       {navItems.map((item) => {
@@ -118,15 +119,15 @@ function MobileNav() {
             key={item.href}
             href={item.href}
             aria-current={isActive ? "page" : undefined}
-            className={`flex flex-1 flex-col items-center justify-center py-1.5 px-2 rounded-lg touch-target transition-colors ${
+            className={`flex flex-1 flex-col items-center justify-center py-1.5 px-2 rounded-full touch-target transition-colors ${
               isActive
-                ? "text-[var(--brand-secondary)] font-semibold bg-[var(--surface-accent)]"
+                ? "text-[var(--ink-primary)] font-semibold bg-[var(--ink-primary)]/[0.08] dark:bg-white/[0.11]"
                 : "text-[var(--ink-muted)] hover:text-[var(--ink-primary)]"
             }`}
           >
             <Icon
               className={`w-4 h-4 ${
-                isActive ? "text-[var(--brand-secondary)]" : "text-[var(--ink-muted)]"
+                isActive ? "text-[var(--brand-ink)]" : "text-[var(--ink-muted)]"
               }`}
               aria-hidden="true"
             />
@@ -144,7 +145,20 @@ export function AppShell({ children }: AppShellProps) {
   const { user, isAnonymous, isAdmin, logout } = useAuth();
   const signedIn = Boolean(user && !isAnonymous);
   const [searchQuery, setSearchQuery] = useState("");
+  const topBarRef = React.useRef<HTMLElement>(null);
   const isAdminArea = pathname.startsWith("/app/admin");
+
+  const handleBarPointerMove = (e: React.PointerEvent<HTMLElement>) => {
+    if (e.pointerType !== "mouse" || !topBarRef.current) return;
+    const rect = topBarRef.current.getBoundingClientRect();
+    topBarRef.current.style.setProperty("--gx", `${e.clientX - rect.left}px`);
+    topBarRef.current.style.setProperty("--gy", `${e.clientY - rect.top}px`);
+    topBarRef.current.style.setProperty("--glint", "1");
+  };
+
+  const handleBarPointerLeave = () => {
+    topBarRef.current?.style.setProperty("--glint", "0");
+  };
 
   const handleGlobalSearch = (e: React.FormEvent) => {
     e.preventDefault();
@@ -159,8 +173,8 @@ export function AppShell({ children }: AppShellProps) {
 
   return (
     <div className="min-h-dvh bg-[var(--canvas)] text-[var(--ink-primary)] flex flex-col md:flex-row antialiased transition-colors">
-      {/* Desktop Sidebar Rail */}
-      <aside className="hidden md:flex flex-col justify-between w-60 shrink-0 bg-[var(--surface-0)] border-r border-[var(--border-light)] h-dvh sticky top-0 px-3.5 py-5 select-none z-30">
+      {/* Desktop Detached Translucent Sidebar Rail */}
+      <aside className="hidden md:flex flex-col justify-between w-60 shrink-0 glass-card h-[calc(100dvh-24px)] sticky top-3 my-3 ml-3 px-3.5 py-5 select-none z-30">
         <div className="space-y-6">
           <div className="flex items-center justify-between px-2">
             <Logo variant="full" size="sm" href="/app" />
@@ -233,7 +247,7 @@ export function AppShell({ children }: AppShellProps) {
             <span>Internyra</span>
             <Link
               href="/"
-              className="inline-flex items-center gap-1 hover:text-[var(--brand-primary)] transition-colors"
+              className="inline-flex items-center gap-1 hover:text-[var(--brand-ink)] transition-colors"
               title="Return to public landing page"
             >
               <span>Public site</span>
@@ -245,66 +259,93 @@ export function AppShell({ children }: AppShellProps) {
 
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col min-w-0">
-        {/* Compact Sticky Top Header */}
-        <header className="sticky top-0 z-20 flex items-center justify-between gap-3 bg-[var(--surface-0)]/90 backdrop-blur-md border-b border-[var(--border-light)] px-4 sm:px-6 lg:px-8 h-14 transition-colors">
-          <div className="flex items-center gap-3 flex-1 min-w-0 max-w-lg">
-            <div className="md:hidden flex items-center gap-2.5 min-w-0">
-              <Logo variant="icon" size="sm" href="/app" />
-              <p className="truncate text-sm font-semibold text-[var(--ink-primary)]" data-testid="mobile-title">
-                {pageTitle(pathname)}
-              </p>
-            </div>
-
-            <form onSubmit={handleGlobalSearch} className="hidden md:flex items-center w-full max-w-sm relative">
-              <Search className="w-3.5 h-3.5 text-[var(--ink-muted)] absolute left-3 pointer-events-none" aria-hidden="true" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search inspections..."
-                aria-label="Search inspections"
-                className="w-full bg-[var(--canvas)] border border-[var(--border-light)] rounded-lg pl-8 pr-3 py-1.5 text-xs text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none focus:border-[var(--brand-primary)] focus:bg-[var(--surface-0)] transition-colors"
+        {/* Detached Floating Glass Top Header Capsule */}
+        <div className="sticky top-3 z-20 mx-3 sm:mx-6 lg:mx-8 mt-3">
+          <header
+            ref={topBarRef}
+            onPointerMove={handleBarPointerMove}
+            onPointerLeave={handleBarPointerLeave}
+            className="relative glass-capsule rounded-full flex items-center justify-between gap-3 px-3.5 sm:px-5 h-14 transition-colors"
+          >
+            <span aria-hidden="true" className="pointer-events-none absolute inset-0 rounded-full overflow-hidden">
+              <span
+                className="absolute inset-0 transition-opacity duration-300"
+                style={{
+                  opacity: "var(--glint, 0)",
+                  background:
+                    "radial-gradient(220px circle at var(--gx, 50%) var(--gy, 0%), rgba(255, 255, 255, 0.36), transparent 68%)",
+                }}
               />
-            </form>
-          </div>
-
-          <div className="flex items-center gap-2.5 shrink-0">
-            <div className="md:hidden">
-              <ThemeToggle compact />
-            </div>
-
-            {pathname !== "/app" && pathname !== "/app/verify" && (
-              <Link
-                href="/app/verify"
-                aria-label="New inspection"
-                className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--brand-primary)] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[var(--brand-secondary)] transition-colors"
-              >
-                <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-                <span className="hidden sm:inline">New inspection</span>
-              </Link>
-            )}
-
-            <Link
-              href="/app/settings"
-              aria-label="Account settings"
-              className="flex items-center gap-2 pl-2 border-l border-[var(--border-light)] hover:opacity-85 transition-opacity"
-            >
-              <div
-                className="grid place-items-center w-7 h-7 rounded-lg bg-[var(--surface-2)] text-[var(--ink-primary)] font-semibold text-xs border border-[var(--border-light)]"
-                aria-hidden="true"
-              >
-                {userInitial}
-              </div>
-              <div className="hidden lg:block text-left max-w-[130px]">
-                <p className="text-xs font-semibold text-[var(--ink-primary)] leading-tight truncate">
-                  {userDisplayName}
+              <span
+                className="hidden dark:block absolute inset-0 transition-opacity duration-300"
+                style={{
+                  opacity: "var(--glint, 0)",
+                  background:
+                    "radial-gradient(220px circle at var(--gx, 50%) var(--gy, 0%), rgba(141, 189, 214, 0.14), transparent 68%)",
+                }}
+              />
+            </span>
+            <div className="relative z-10 flex items-center justify-between gap-3 w-full">
+            <div className="flex items-center gap-3 flex-1 min-w-0 max-w-lg">
+              <div className="md:hidden flex items-center gap-2.5 min-w-0">
+                <Logo variant="icon" size="sm" href="/app" />
+                <p className="truncate text-sm font-semibold text-[var(--ink-primary)]" data-testid="mobile-title">
+                  {pageTitle(pathname)}
                 </p>
               </div>
-            </Link>
-          </div>
-        </header>
 
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-6xl w-full mx-auto pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:pb-12">
+              <form onSubmit={handleGlobalSearch} className="hidden md:flex items-center w-full max-w-sm relative">
+                <Search className="w-3.5 h-3.5 text-[var(--ink-muted)] absolute left-3 pointer-events-none" aria-hidden="true" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search inspections..."
+                  aria-label="Search inspections"
+                  className="w-full bg-[var(--ink-primary)]/[0.04] dark:bg-white/[0.06] border border-[var(--border-subtle)] rounded-full pl-8 pr-3 py-1.5 text-xs text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none focus:border-[var(--brand-bright)] focus:bg-[var(--surface-0)] transition-colors"
+                />
+              </form>
+            </div>
+
+            <div className="flex items-center gap-2.5 shrink-0">
+              <div className="md:hidden">
+                <ThemeToggle compact />
+              </div>
+
+              {pathname !== "/app" && pathname !== "/app/verify" && (
+                <Link
+                  href="/app/verify"
+                  aria-label="New inspection"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-[var(--brand-primary)] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[var(--brand-hover)] transition-all active:scale-[0.98]"
+                >
+                  <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span className="hidden sm:inline">New inspection</span>
+                </Link>
+              )}
+
+              <Link
+                href="/app/settings"
+                aria-label="Account settings"
+                className="flex items-center gap-2 pl-2 border-l border-[var(--border-light)] hover:opacity-85 transition-opacity"
+              >
+                <div
+                  className="grid place-items-center w-7 h-7 rounded-full bg-[var(--surface-2)] text-[var(--ink-primary)] font-semibold text-xs border border-[var(--border-light)]"
+                  aria-hidden="true"
+                >
+                  {userInitial}
+                </div>
+                <div className="hidden lg:block text-left max-w-[130px]">
+                  <p className="text-xs font-semibold text-[var(--ink-primary)] leading-tight truncate">
+                    {userDisplayName}
+                  </p>
+                </div>
+              </Link>
+            </div>
+            </div>
+          </header>
+        </div>
+
+        <main className="flex-1 px-4 pt-6 sm:px-6 sm:pt-7 lg:px-8 max-w-6xl w-full mx-auto pb-[calc(6.5rem+env(safe-area-inset-bottom))] md:pb-14">
           {children}
         </main>
 

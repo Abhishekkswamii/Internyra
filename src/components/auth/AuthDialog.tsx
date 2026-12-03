@@ -259,7 +259,7 @@ export function AuthDialog({
       ref={dialogRef}
       id={pendingInspection ? "guest-preview" : undefined}
       data-testid={pendingInspection ? "locked-shell" : undefined}
-      className="relative z-10 w-full max-w-[440px] my-auto rounded-2xl border border-[var(--border-light)] bg-[var(--surface-0)] p-5 sm:p-7 shadow-2xl space-y-4 max-h-[calc(100dvh-3rem)] overflow-y-auto"
+      className="relative z-10 w-full max-w-[440px] my-auto glass-card p-5 sm:p-7 shadow-2xl ring-[6px] ring-white/35 dark:ring-[#8DBBD5]/12 space-y-4 max-h-[calc(100dvh-3rem)] overflow-y-auto"
       onClick={(e) => e.stopPropagation()}
     >
       {/* Top Header Row with Logo and Close */}
@@ -638,7 +638,7 @@ export function AuthDialog({
                   setMode(mode === "signup" ? "login" : "signup");
                   setError(null);
                 }}
-                className="text-[var(--brand-primary)] hover:underline font-semibold"
+                className="text-[var(--brand-ink)] hover:underline font-semibold"
               >
                 {mode === "signup"
                   ? "Already have an account? Sign in"
@@ -660,7 +660,7 @@ export function AuthDialog({
               <button
                 type="button"
                 onClick={() => switchMode(mode === "signup" ? "login" : "signup")}
-                className="font-semibold text-[var(--brand-primary)] hover:underline"
+                className="font-semibold text-[var(--brand-ink)] hover:underline"
               >
                 {mode === "signup" ? "Log in" : "Create account"}
               </button>
@@ -687,8 +687,8 @@ export function AuthDialog({
   if (isStandalone) {
     return (
       <div className="grid min-h-screen bg-[var(--canvas)] lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-        {/* Brand side (desktop only) */}
-        <div className="relative hidden overflow-hidden bg-[#0b1220] text-white lg:sticky lg:top-0 lg:block lg:h-screen">
+        {/* Cinematic brand panel (desktop only) */}
+        <div className="relative hidden overflow-hidden bg-[#141518] text-[#F0EDE8] lg:sticky lg:top-0 lg:block lg:h-screen">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={IMAGES.desk.src}
@@ -697,28 +697,37 @@ export function AuthDialog({
             width={IMAGES.desk.width}
             height={IMAGES.desk.height}
             alt={IMAGES.desk.alt}
-            className="absolute inset-0 h-full w-full object-cover opacity-55"
+            className="absolute inset-0 h-full w-full object-cover opacity-40"
+            style={{ filter: "contrast(1.06) brightness(0.92) saturate(0.85)" }}
           />
-          <div className="absolute inset-0 bg-gradient-to-t from-[#0b1220] via-[#0b1220]/60 to-[#0b1220]/20" />
-          <div className="relative flex h-full flex-col justify-between p-12 xl:p-16">
+          <div className="absolute inset-0 bg-gradient-to-t from-[#141518] via-[#141518]/60 to-[#141518]/20" />
+          {/* Warm glow orb */}
+          <div
+            className="pointer-events-none absolute bottom-1/4 left-1/4 w-[600px] h-[600px] rounded-full"
+            style={{ background: "radial-gradient(circle at center, rgba(196, 149, 106, 0.08), transparent 65%)", filter: "blur(50px)" }}
+            aria-hidden="true"
+          />
+          <div className="relative flex h-full flex-col justify-between p-10 xl:p-14">
             <Logo variant="full" size="md" theme="dark" />
             <div className="max-w-md">
-              <h2 className="display text-5xl !text-white xl:text-6xl font-serif">
-                Know what you&apos;re <span className="serif font-normal text-[var(--citrus)]">signing up for.</span>
+              <p className="eyebrow text-[#A09E98] mb-4">Internship intelligence</p>
+              <h2 className="display text-[clamp(2.4rem,4.5vw,3.6rem)] !text-[#F0EDE8]" style={{ lineHeight: 1.02 }}>
+                Know what you&apos;re{" "}
+                <span className="serif font-normal text-[#D4A87A]">signing up for.</span>
               </h2>
-              <p className="mt-5 text-base sm:text-lg leading-relaxed text-white/75">
-                Check an internship link or a recruiter message before you pay or share anything. Every finding points to its source, and what can&apos;t be established is said plainly.
+              <p className="mt-6 text-[15px] leading-relaxed text-[#A09E98] max-w-sm">
+                Look closer before you leap. Examine an internship link or a recruiter message before you apply, pay, or share personal details. Every finding points to its source, and what cannot be established is said plainly.
               </p>
             </div>
           </div>
         </div>
 
-        {/* Form side (comes first on phones) */}
+        {/* Form side */}
         <div className="flex flex-col justify-center items-center px-4 py-8 sm:px-8">
-          <div className="w-full max-w-[440px] mb-4 flex items-center justify-between gap-2">
+          <div className="w-full max-w-[440px] mb-6 flex items-center justify-between gap-2">
             <Link
               href="/"
-              className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--ink-secondary)] hover:text-[var(--brand-primary)] transition-colors"
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--ink-secondary)] hover:text-[var(--warm-accent)] transition-colors"
             >
               ← Back to site
             </Link>

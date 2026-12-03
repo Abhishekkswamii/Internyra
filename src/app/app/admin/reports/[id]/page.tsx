@@ -54,7 +54,7 @@ export default function AdminInspectionDetailPage({ params }: { params: Promise<
         <h1 className="text-xl font-semibold text-[var(--ink-primary)]">Administrator access required</h1>
         <Link
           href="/app"
-          className="inline-flex rounded-xl bg-[var(--brand-primary)] px-4 py-2 text-xs font-semibold text-white hover:bg-[var(--brand-secondary)] transition-colors"
+          className="inline-flex rounded-xl bg-[var(--brand-primary)] px-4 py-2 text-xs font-semibold text-white hover:bg-[var(--brand-hover)] transition-colors"
         >
           Return to workspace
         </Link>

@@ -15,6 +15,8 @@ import {
   RotateCw,
   ExternalLink,
   SunMoon,
+  Copy,
+  Check,
 } from "lucide-react";
 import { useAuth } from "@/lib/firebase/auth-context";
 import { InstallCard } from "@/components/pwa/InstallCard";
@@ -31,6 +33,7 @@ export default function SettingsPage() {
   const [busy, setBusy] = useState(false);
   const [resetSent, setResetSent] = useState(false);
   const [resetBusy, setResetBusy] = useState(false);
+  const [copiedUid, setCopiedUid] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const providerNames =
@@ -73,8 +76,7 @@ export default function SettingsPage() {
     <div className="mx-auto max-w-3xl space-y-8 animate-fade-in pb-12">
       <AppPageHeader
         title="Settings"
-        eyebrow="Preferences & governance"
-        description="Customize appearance, manage account credentials, install the app, and review privacy controls."
+        eyebrow="Account & preferences"
       />
 
       {error && (
@@ -89,13 +91,13 @@ export default function SettingsPage() {
       {/* 1. Appearance / Theme */}
       <section className="space-y-3" aria-labelledby="theme-heading">
         <div className="flex items-center gap-2 border-b border-[var(--border-subtle)] pb-2">
-          <SunMoon className="w-4 h-4 text-[var(--brand-primary)]" aria-hidden="true" />
+          <SunMoon className="w-4 h-4 text-[var(--brand-ink)]" aria-hidden="true" />
           <h2 id="theme-heading" className="text-sm font-semibold text-[var(--ink-primary)]">
             Appearance
           </h2>
         </div>
 
-        <div className="rounded-2xl border border-[var(--border-light)] bg-[var(--surface-0)] p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="glass-card p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-1">
             <h3 className="text-sm font-semibold text-[var(--ink-primary)]">Workspace theme</h3>
             <p className="text-xs text-[var(--ink-secondary)] leading-relaxed max-w-md">
@@ -111,13 +113,13 @@ export default function SettingsPage() {
       {/* 2. Account Profile */}
       <section className="space-y-3" aria-label="Account">
         <div className="flex items-center gap-2 border-b border-[var(--border-subtle)] pb-2">
-          <User className="w-4 h-4 text-[var(--brand-primary)]" aria-hidden="true" />
+          <User className="w-4 h-4 text-[var(--brand-ink)]" aria-hidden="true" />
           <h2 id="acct-heading" className="text-sm font-semibold text-[var(--ink-primary)]">
             Account profile
           </h2>
         </div>
 
-        <div className="rounded-2xl border border-[var(--border-light)] bg-[var(--surface-0)] p-5 sm:p-6 space-y-5">
+        <div className="glass-card p-5 sm:p-6 space-y-5">
           <div className="grid sm:grid-cols-2 gap-4">
             <div>
               <span className="text-xs font-medium text-[var(--ink-muted)]">Signed-in email</span>
@@ -147,11 +149,29 @@ export default function SettingsPage() {
                 )}
               </div>
             </div>
-            <div>
-              <span className="text-xs font-medium text-[var(--ink-muted)]">User identifier</span>
-              <p className="text-xs font-mono text-[var(--ink-muted)] mt-1 truncate">
-                {user?.uid ?? "—"}
-              </p>
+            <div className="sm:col-span-2 pt-2 border-t border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-2">
+              <div className="min-w-0">
+                <span className="text-xs font-medium text-[var(--ink-muted)]">Account reference (technical UID)</span>
+                <p className="text-xs font-mono text-[var(--ink-muted)] mt-0.5 truncate max-w-xs sm:max-w-md">
+                  {user?.uid ?? "—"}
+                </p>
+              </div>
+              {user?.uid && (
+                <button
+                  type="button"
+                  onClick={async () => {
+                    try {
+                      await navigator.clipboard.writeText(user.uid);
+                      setCopiedUid(true);
+                      setTimeout(() => setCopiedUid(false), 1800);
+                    } catch {}
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-light)] bg-[var(--surface-1)] px-2.5 py-1 text-xs font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-2)] transition-colors"
+                >
+                  {copiedUid ? <Check className="w-3 h-3 text-[var(--status-safe-icon)]" /> : <Copy className="w-3 h-3" />}
+                  <span>{copiedUid ? "Copied" : "Copy UID"}</span>
+                </button>
+              )}
             </div>
           </div>
 
@@ -172,7 +192,7 @@ export default function SettingsPage() {
       {/* 3. Application & PWA */}
       <section className="space-y-3" aria-labelledby="app-heading">
         <div className="flex items-center gap-2 border-b border-[var(--border-subtle)] pb-2">
-          <Smartphone className="w-4 h-4 text-[var(--brand-primary)]" aria-hidden="true" />
+          <Smartphone className="w-4 h-4 text-[var(--brand-ink)]" aria-hidden="true" />
           <h2 id="app-heading" className="text-sm font-semibold text-[var(--ink-primary)]">
             Application &amp; offline support
           </h2>
@@ -180,7 +200,7 @@ export default function SettingsPage() {
 
         <InstallCard />
 
-        <div className="rounded-2xl border border-[var(--border-light)] bg-[var(--surface-0)] p-5 space-y-3 text-xs">
+        <div className="glass-card p-5 space-y-3 text-xs">
           <div className="flex items-center justify-between gap-2">
             <span className="font-medium text-[var(--ink-muted)]">Web client runtime</span>
             <span className="font-mono text-[var(--ink-primary)] font-medium">App Hosting</span>
@@ -198,13 +218,13 @@ export default function SettingsPage() {
       {/* 4. Security Credentials */}
       <section className="space-y-3" aria-labelledby="sec-heading">
         <div className="flex items-center gap-2 border-b border-[var(--border-subtle)] pb-2">
-          <Lock className="w-4 h-4 text-[var(--brand-primary)]" aria-hidden="true" />
+          <Lock className="w-4 h-4 text-[var(--brand-ink)]" aria-hidden="true" />
           <h2 id="sec-heading" className="text-sm font-semibold text-[var(--ink-primary)]">
             Security &amp; access
           </h2>
         </div>
 
-        <div className="rounded-2xl border border-[var(--border-light)] bg-[var(--surface-0)] p-5 sm:p-6 space-y-4">
+        <div className="glass-card p-5 sm:p-6 space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <h3 className="text-sm font-semibold text-[var(--ink-primary)]">Password change</h3>
@@ -244,13 +264,13 @@ export default function SettingsPage() {
       {/* 5. Privacy & Data Governance */}
       <section className="space-y-3" aria-labelledby="data-heading">
         <div className="flex items-center gap-2 border-b border-[var(--border-subtle)] pb-2">
-          <Database className="w-4 h-4 text-[var(--brand-primary)]" aria-hidden="true" />
+          <Database className="w-4 h-4 text-[var(--brand-ink)]" aria-hidden="true" />
           <h2 id="data-heading" className="text-sm font-semibold text-[var(--ink-primary)]">
             Privacy &amp; data governance
           </h2>
         </div>
 
-        <div className="rounded-2xl border border-[var(--border-light)] bg-[var(--surface-0)] p-5 sm:p-6 space-y-4 text-xs sm:text-sm leading-relaxed text-[var(--ink-secondary)]">
+        <div className="glass-card p-5 sm:p-6 space-y-4 text-xs sm:text-sm leading-relaxed text-[var(--ink-secondary)]">
           <ul className="list-disc space-y-2 pl-5">
             <li>
               <strong className="text-[var(--ink-primary)]">Storage region:</strong> Saved URLs and generated reports are stored encrypted in Google Cloud Firestore (<code className="font-mono text-xs bg-[var(--surface-2)] px-1.5 py-0.5 rounded">asia-southeast1</code>).
@@ -270,12 +290,12 @@ export default function SettingsPage() {
           </ul>
 
           <p className="pt-3 border-t border-[var(--border-subtle)] text-xs text-[var(--ink-muted)] flex items-center gap-3">
-            <a className="text-[var(--brand-primary)] hover:underline inline-flex items-center gap-1" href="/privacy">
+            <a className="text-[var(--brand-ink)] hover:underline inline-flex items-center gap-1" href="/privacy">
               <span>Privacy notice</span>
               <ExternalLink className="w-3 h-3" />
             </a>
             <span>·</span>
-            <a className="text-[var(--brand-primary)] hover:underline inline-flex items-center gap-1" href="/terms">
+            <a className="text-[var(--brand-ink)] hover:underline inline-flex items-center gap-1" href="/terms">
               <span>Terms of service</span>
               <ExternalLink className="w-3 h-3" />
             </a>

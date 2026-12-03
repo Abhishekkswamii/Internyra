@@ -23,7 +23,7 @@ export function MobileDataCard({
 }: MobileDataCardProps) {
   const content = (
     <div
-      className="rounded-xl border border-[var(--border-light)] bg-[var(--surface-0)] p-4 shadow-xs space-y-3 transition-colors hover:bg-[var(--surface-1)]"
+      className="glass-card p-4 space-y-3 transition-colors hover:bg-[var(--surface-1)]"
       data-testid={testId}
     >
       <div className="flex items-start justify-between gap-2">
@@ -44,13 +44,13 @@ export function MobileDataCard({
       </div>
 
       {metadata.length > 0 && (
-        <dl className="grid grid-cols-2 gap-2 pt-2 border-t border-[var(--border-subtle)] text-[11px] font-mono">
+        <dl className="grid grid-cols-2 gap-3 pt-2.5 border-t border-[var(--border-subtle)] text-xs">
           {metadata.map((item, idx) => (
             <div key={idx} className="min-w-0">
-              <dt className="text-[var(--ink-muted)] uppercase text-[10px]">
+              <dt className="text-[var(--ink-muted)] font-medium text-[11px]">
                 {item.label}
               </dt>
-              <dd className="text-[var(--ink-secondary)] truncate font-semibold mt-0.5">
+              <dd className="text-[var(--ink-secondary)] truncate font-medium mt-0.5">
                 {item.value}
               </dd>
             </div>

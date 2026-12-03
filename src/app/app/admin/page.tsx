@@ -4,13 +4,9 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   ShieldAlert,
-  Users,
-  FileSearch,
   Cpu,
   Search,
   ExternalLink,
-  CheckCircle2,
-  AlertTriangle,
   Sparkles,
   Activity,
   Database,
@@ -19,7 +15,6 @@ import { useAuth } from "@/lib/firebase/auth-context";
 import { useApi, type Inspection } from "@/lib/inspections-client";
 import { formatDateTime } from "@/components/report/meta";
 import { AppPageHeader } from "@/components/ui/AppPageHeader";
-import { DashboardMetricCard } from "@/components/ui/DashboardMetricCard";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { AdminHealthIndicator } from "@/components/ui/AdminHealthIndicator";
 import { MobileDataCard } from "@/components/ui/MobileDataCard";
@@ -136,8 +131,8 @@ function Table({
     );
   }
   return (
-    <div className="overflow-x-auto rounded-2xl border border-[var(--border-light)] bg-[var(--surface-0)]">
-      <table className="w-full min-w-[580px] text-left text-xs border-collapse">
+    <div className="overflow-x-auto glass-card">
+      <table className="w-full min-w-[580px] text-left text-[13px] border-collapse">
         <thead className="border-b border-[var(--border-light)] bg-[var(--surface-1)]">
           <tr>
             {head.map((h) => (
@@ -154,7 +149,7 @@ function Table({
           {rows.map((r, i) => (
             <tr key={i} className="hover:bg-[var(--surface-1)]/70 transition-colors">
               {r.map((c, j) => (
-                <td key={j} className="px-4 py-3 text-[var(--ink-primary)] align-middle text-xs">
+                <td key={j} className="px-4 py-3.5 text-[var(--ink-primary)] align-middle text-[13px]">
                   {c}
                 </td>
               ))}
@@ -281,7 +276,7 @@ export default function AdminPage() {
         </div>
         <Link
           href="/app"
-          className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--brand-primary)] px-4 py-2 text-xs font-semibold text-white hover:bg-[var(--brand-secondary)] transition-colors"
+          className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--brand-primary)] px-4 py-2 text-xs font-semibold text-white hover:bg-[var(--brand-hover)] transition-colors"
         >
           <span>Return to workspace</span>
         </Link>
@@ -323,8 +318,7 @@ export default function AdminPage() {
       {/* Console Header */}
       <AppPageHeader
         title="Operations console"
-        eyebrow="Administration & telemetry"
-        description="Monitor student accounts, inspect completed and failed reports, and verify live AI and Redis health. Raw message contents are purged."
+        eyebrow="Administration"
       />
 
       {/* Primary Navigation Tabs */}
@@ -345,9 +339,9 @@ export default function AdminPage() {
                 setView(v);
                 setSearchFilter("");
               }}
-              className={`shrink-0 rounded-xl px-3.5 py-2 text-xs sm:text-sm font-medium transition-colors ${
+              className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs sm:text-sm font-medium transition-colors ${
                 isActive
-                  ? "bg-[var(--surface-accent)] text-[var(--brand-secondary)] font-semibold"
+                  ? "bg-[var(--ink-primary)]/[0.08] dark:bg-white/[0.11] text-[var(--ink-primary)] font-semibold"
                   : "text-[var(--ink-secondary)] hover:bg-[var(--surface-2)] hover:text-[var(--ink-primary)]"
               }`}
             >
@@ -382,37 +376,40 @@ export default function AdminPage() {
             </div>
           )}
 
-          {/* Primary KPI Strip */}
-          <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-            <DashboardMetricCard
-              label="Registered students"
-              value={fmtMetric(overview.counts.users)}
-              sublabel="Firebase user profiles"
-              icon={Users}
-              variant="neutral"
-            />
-            <DashboardMetricCard
-              label="Total inspections"
-              value={fmtMetric(overview.counts.inspections)}
-              sublabel="Stored records"
-              icon={FileSearch}
-              variant="brand"
-            />
-            <DashboardMetricCard
-              label="Completed reports"
-              value={fmtMetric(totalCompleted)}
-              sublabel="Published findings"
-              icon={CheckCircle2}
-              variant="safe"
-            />
-            <DashboardMetricCard
-              label="Failed inspections"
-              value={fmtMetric(totalFailed)}
-              sublabel="Error or unvalidated"
-              icon={AlertTriangle}
-              variant={typeof totalFailed === "number" && totalFailed > 0 ? "risk" : "neutral"}
-            />
-          </div>
+          {/* Primary Operational Summary Group */}
+          <section
+            aria-label="Operational telemetry counts"
+            className="glass-card grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-[var(--border-subtle)]"
+          >
+            <div className="px-5 py-4 space-y-1">
+              <p className="text-xs font-medium text-[var(--ink-muted)]">Registered students</p>
+              <p className="text-2xl font-semibold tracking-tight tabular-nums text-[var(--ink-primary)]">
+                {fmtMetric(overview.counts.users)}
+              </p>
+              <p className="text-[11px] text-[var(--ink-muted)]">Firebase user profiles</p>
+            </div>
+            <div className="px-5 py-4 space-y-1">
+              <p className="text-xs font-medium text-[var(--ink-muted)]">Total inspections</p>
+              <p className="text-2xl font-semibold tracking-tight tabular-nums text-[var(--brand-ink)]">
+                {fmtMetric(overview.counts.inspections)}
+              </p>
+              <p className="text-[11px] text-[var(--ink-muted)]">Stored records</p>
+            </div>
+            <div className="px-5 py-4 space-y-1">
+              <p className="text-xs font-medium text-[var(--ink-muted)]">Completed reports</p>
+              <p className="text-2xl font-semibold tracking-tight tabular-nums text-[var(--status-safe-text)]">
+                {fmtMetric(totalCompleted)}
+              </p>
+              <p className="text-[11px] text-[var(--ink-muted)]">Published findings</p>
+            </div>
+            <div className="px-5 py-4 space-y-1">
+              <p className="text-xs font-medium text-[var(--ink-muted)]">Failed inspections</p>
+              <p className={`text-2xl font-semibold tracking-tight tabular-nums ${typeof totalFailed === "number" && totalFailed > 0 ? "text-[var(--status-risk-text)]" : "text-[var(--ink-primary)]"}`}>
+                {fmtMetric(totalFailed)}
+              </p>
+              <p className="text-[11px] text-[var(--ink-muted)]">Error or unvalidated</p>
+            </div>
+          </section>
 
           {/* Runtime & Service Matrix */}
           <section className="space-y-3">
@@ -424,7 +421,7 @@ export default function AdminPage() {
                   setState("loading");
                   setView("health");
                 }}
-                className="text-xs font-semibold text-[var(--brand-primary)] hover:underline"
+                className="text-xs font-semibold text-[var(--brand-ink)] hover:underline"
               >
                 Open live diagnostics →
               </button>
@@ -605,7 +602,7 @@ export default function AdminPage() {
                     onClick={() => setInspStatusFilter(id)}
                     className={`rounded-lg px-2.5 py-1 text-xs font-medium transition-colors ${
                       inspStatusFilter === id
-                        ? "bg-[var(--surface-accent)] text-[var(--brand-primary)] font-semibold"
+                        ? "bg-[var(--surface-accent)] text-[var(--brand-ink)] font-semibold"
                         : "text-[var(--ink-secondary)] hover:bg-[var(--surface-2)]"
                     }`}
                   >
@@ -678,7 +675,7 @@ export default function AdminPage() {
                     {i.provider ? `${i.provider}${i.fallbackOccurred ? " (fb)" : ""}` : "local"}
                   </span>
                   {i.fromCache && (
-                    <span className="ml-1.5 inline-flex items-center gap-0.5 text-[var(--brand-primary)] font-medium">
+                    <span className="ml-1.5 inline-flex items-center gap-0.5 text-[var(--brand-ink)] font-medium">
                       <Database className="w-3 h-3" aria-hidden="true" />
                       cache
                     </span>
@@ -692,7 +689,7 @@ export default function AdminPage() {
                 <Link
                   key="act"
                   href={`/app/admin/reports/${encodeURIComponent(i.id)}`}
-                  className="inline-flex items-center gap-1 text-[var(--brand-primary)] hover:underline font-semibold text-xs whitespace-nowrap"
+                  className="inline-flex items-center gap-1 text-[var(--brand-ink)] hover:underline font-semibold text-xs whitespace-nowrap"
                 >
                   <span>Inspect report</span>
                   <ExternalLink className="w-3 h-3" />
@@ -741,10 +738,10 @@ export default function AdminPage() {
       {view === "ai" && overview && (
         <div className="space-y-6">
           <div className="grid sm:grid-cols-2 gap-4">
-            <div className="rounded-2xl border border-[var(--border-light)] bg-[var(--surface-0)] p-6 space-y-3">
+            <div className="glass-card p-6 space-y-3">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <Sparkles className="w-4 h-4 text-[var(--brand-primary)]" />
+                  <Sparkles className="w-4 h-4 text-[var(--brand-ink)]" />
                   <h3 className="text-sm font-semibold text-[var(--ink-primary)]">Google Gemini (Primary)</h3>
                 </div>
                 <span
@@ -765,10 +762,10 @@ export default function AdminPage() {
               </div>
             </div>
 
-            <div className="rounded-2xl border border-[var(--border-light)] bg-[var(--surface-0)] p-6 space-y-3">
+            <div className="glass-card p-6 space-y-3">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <Cpu className="w-4 h-4 text-[var(--brand-primary)]" />
+                  <Cpu className="w-4 h-4 text-[var(--brand-ink)]" />
                   <h3 className="text-sm font-semibold text-[var(--ink-primary)]">OpenAI (Fallback)</h3>
                 </div>
                 <span
@@ -790,7 +787,7 @@ export default function AdminPage() {
             </div>
           </div>
 
-          <div className="rounded-2xl border border-[var(--border-light)] bg-[var(--surface-0)] p-5 flex flex-wrap items-center justify-between gap-3 text-xs text-[var(--ink-secondary)]">
+          <div className="glass-card p-5 flex flex-wrap items-center justify-between gap-3 text-xs text-[var(--ink-secondary)]">
             <div className="space-y-0.5">
               <p className="font-semibold text-[var(--ink-primary)]">Strategy &amp; grounding policy</p>
               <p>
@@ -814,10 +811,10 @@ export default function AdminPage() {
       {/* VIEW 5: SYSTEM HEALTH */}
       {view === "health" && overview && (
         <div className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border-light)] bg-[var(--surface-0)] p-5">
+          <div className="flex flex-wrap items-center justify-between gap-3 glass-card p-5">
             <div className="space-y-1">
               <div className="flex items-center gap-2">
-                <Activity className="w-4 h-4 text-[var(--brand-primary)]" aria-hidden="true" />
+                <Activity className="w-4 h-4 text-[var(--brand-ink)]" aria-hidden="true" />
                 <p className="text-sm font-semibold text-[var(--ink-primary)]">
                   Live runtime provider &amp; cache diagnostics
                 </p>
@@ -830,7 +827,7 @@ export default function AdminPage() {
               type="button"
               onClick={runLiveDiagnostics}
               disabled={smokeBusy}
-              className="rounded-xl bg-[var(--brand-primary)] px-4 py-2 text-xs font-semibold text-white hover:bg-[var(--brand-secondary)] disabled:opacity-50 transition-colors"
+              className="rounded-xl bg-[var(--brand-primary)] px-4 py-2 text-xs font-semibold text-white hover:bg-[var(--brand-hover)] disabled:opacity-50 transition-colors"
             >
               {smokeBusy ? "Running diagnostics…" : "Run live diagnostics"}
             </button>

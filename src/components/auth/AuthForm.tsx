@@ -85,7 +85,7 @@ export function AuthForm({ onSuccess, initialMode = "signup", submitLabel, onCan
               className="w-full rounded-xl border border-[var(--border-light)] bg-[var(--surface-1)] py-2 pl-9 pr-3 text-sm text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:border-[var(--brand-primary)] focus:outline-none" />
           </div>
         </div>
-        <button type="submit" disabled={busy} className="flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--brand-primary)] py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[var(--brand-secondary)] disabled:opacity-50">
+        <button type="submit" disabled={busy} className="flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--brand-primary)] py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[var(--brand-hover)] disabled:opacity-50">
           {busy && <RotateCw className="h-4 w-4 animate-spin" aria-hidden="true" />}
           <span>{mode === "signup" ? labels.signup : labels.login}</span>
         </button>
@@ -108,7 +108,7 @@ export function AuthForm({ onSuccess, initialMode = "signup", submitLabel, onCan
       </button>
 
       <div className="flex items-center justify-between pt-1 text-xs">
-        <button type="button" onClick={() => { setMode(mode === "signup" ? "login" : "signup"); setError(null); }} className="text-[var(--brand-primary)] hover:underline">
+        <button type="button" onClick={() => { setMode(mode === "signup" ? "login" : "signup"); setError(null); }} className="text-[var(--brand-ink)] hover:underline">
           {mode === "signup" ? "Already have an account? Sign in" : "New here? Create an account"}
         </button>
         {onCancel && <button type="button" onClick={onCancel} className="text-[var(--ink-muted)] hover:text-[var(--ink-primary)]">Cancel</button>}
