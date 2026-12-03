@@ -18,8 +18,8 @@
 
     --ink-primary: #141518;
     --ink-secondary: #4A4A4F;
-    --ink-muted: #8A8A8F;
-    --ink-faint: #B0B0B4;
+    --ink-muted: #58585F;
+    --ink-faint: #74747C;
 
     --brand-primary: #2B6090;
     --brand-secondary: #141518;
@@ -100,9 +100,9 @@
     --surface-hover: rgba(47, 48, 64, 0.5);
 
     --ink-primary: #F0EDE8;
-    --ink-secondary: #A09E98;
-    --ink-muted: #6B6966;
-    --ink-faint: #4A4845;
+    --ink-secondary: #B8B5AE;
+    --ink-muted: #9A978F;
+    --ink-faint: #75726C;
 
     --brand-primary: #5A9CC8;
     --brand-secondary: #A8C8DC;
@@ -523,14 +523,108 @@ html.dark .glass-card {
   html.js .blur-in {
     opacity: 0;
     filter: blur(8px);
-    transform: translateY(16px);
-    transition: opacity 0.7s var(--ease-out), filter 0.7s var(--ease-out), transform 0.7s var(--ease-out);
+    transform: translate3d(0, 16px, 0);
+    transition: opacity 0.8s var(--ease-out), filter 0.8s var(--ease-out), transform 0.8s var(--ease-out);
     transition-delay: var(--reveal-delay, 0ms);
   }
   html.js .blur-in.is-in {
     opacity: 1;
     filter: blur(0);
     transform: none;
+  }
+
+  /* Liquid water-flow word choreography */
+  @keyframes waterGlideIn {
+    0% {
+      opacity: 0;
+      filter: blur(7px);
+      transform: translate3d(-14px, 12px, 0) scale(0.985);
+    }
+    100% {
+      opacity: 1;
+      filter: blur(0);
+      transform: translate3d(0, 0, 0) scale(1);
+    }
+  }
+
+  .fluid-word {
+    display: inline-block;
+    will-change: transform, opacity, filter;
+  }
+
+  html.js .fluid-group .fluid-word {
+    opacity: 0;
+    filter: blur(7px);
+    transform: translate3d(-14px, 12px, 0) scale(0.985);
+    transition:
+      opacity 0.9s cubic-bezier(0.16, 1, 0.3, 1),
+      filter 0.9s cubic-bezier(0.16, 1, 0.3, 1),
+      transform 0.95s cubic-bezier(0.16, 1, 0.3, 1);
+    transition-delay: calc(var(--wd, 0ms) + var(--wi, 0) * var(--wstep, 44ms));
+  }
+  html.js .fluid-group.is-in .fluid-word {
+    opacity: 1;
+    filter: blur(0);
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  html.js .fluid-group:not(.is-in) .fluid-word {
+    transition-duration: 0.5s;
+    transition-delay: 0ms;
+  }
+
+  html.js .fluid-immediate .fluid-word {
+    animation: waterGlideIn 0.95s cubic-bezier(0.16, 1, 0.3, 1) both;
+    animation-delay: calc(var(--wd, 0ms) + var(--wi, 0) * var(--wstep, 44ms));
+  }
+
+  html.js .water-glide {
+    animation: waterGlideIn 0.9s cubic-bezier(0.16, 1, 0.3, 1) both;
+    animation-delay: var(--d, 0ms);
+  }
+
+  /* Subtle continuous water-surface sheen across emphasized phrases */
+  @keyframes waterSheenPulse {
+    0%, 100% {
+      text-shadow: 0 0 0 rgba(55, 153, 224, 0);
+      transform: translate3d(0, 0, 0);
+    }
+    50% {
+      text-shadow: 0 2px 18px rgba(55, 153, 224, 0.22);
+      transform: translate3d(0, -1px, 0);
+    }
+  }
+  .water-sheen {
+    display: inline-block;
+    animation: waterSheenPulse 5.5s ease-in-out infinite;
+  }
+
+  /* Flowing water shimmer bar inside horizontal pipeline steps */
+  @keyframes waterStream {
+    0% { transform: translateX(-100%); opacity: 0.25; }
+    50% { opacity: 0.95; }
+    100% { transform: translateX(220%); opacity: 0.25; }
+  }
+  .water-stream-bar {
+    background: linear-gradient(90deg, transparent, var(--brand-bright), transparent);
+    animation: waterStream 3.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  }
+
+  /* Ambient liquid backdrop drift */
+  @keyframes waterOrbDrift {
+    0%, 100% { transform: translate3d(-50%, 0, 0) scale(1); }
+    50% { transform: translate3d(-47%, -18px, 0) scale(1.04); }
+  }
+  .water-orb {
+    animation: waterOrbDrift 12s ease-in-out infinite;
+  }
+
+  /* Navbar capsule gentle entry */
+  @keyframes navFloatIn {
+    from { opacity: 0; transform: translate3d(0, -10px, 0); filter: blur(4px); }
+    to { opacity: 1; transform: translate3d(0, 0, 0); filter: blur(0); }
+  }
+  .nav-float-in {
+    animation: navFloatIn 0.7s cubic-bezier(0.16, 1, 0.3, 1) both;
   }
 }
 

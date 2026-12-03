@@ -4,11 +4,6 @@ import React, { useEffect, useRef } from "react";
 
 type Variant = "reveal" | "mask-reveal" | "reveal-slide" | "reveal-scale" | "float-in" | "blur-in";
 
-/**
- * Adds `is-in` once the element scrolls into view. The CSS only hides content when JS is running
- * and reduced motion is not requested, so the content is always reachable without animation.
- * (The mask keeps a sliver visible: browsers do not report a fully clipped element as intersecting.)
- */
 export function Reveal({
   as: Tag = "div",
   variant = "reveal",
@@ -37,11 +32,12 @@ export function Reveal({
         for (const e of entries) {
           if (e.isIntersecting) {
             e.target.classList.add("is-in");
-            io.unobserve(e.target);
+          } else {
+            e.target.classList.remove("is-in");
           }
         }
       },
-      { threshold: 0, rootMargin: "0px 0px -8% 0px" }
+      { threshold: 0.08, rootMargin: "0px 0px -6% 0px" }
     );
     io.observe(el);
     return () => io.disconnect();
