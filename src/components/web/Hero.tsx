@@ -88,7 +88,7 @@ export function Hero({ onSubmit, isRunning, initialDraft }: HeroProps) {
     <section
       ref={heroRef}
       onMouseMove={handleMouseMove}
-      className="spotlight-container relative overflow-hidden bg-[var(--canvas)] pt-32 pb-14 sm:pt-36 sm:pb-20 lg:min-h-[720px] xl:min-h-[800px] lg:pt-40 lg:pb-24 flex flex-col justify-center"
+      className="spotlight-container relative overflow-hidden bg-[var(--canvas)] min-h-[600px] pt-32 pb-14 sm:min-h-[660px] sm:pt-36 sm:pb-20 lg:min-h-[720px] xl:min-h-[800px] lg:pt-40 lg:pb-24 flex flex-col justify-center"
     >
       {/* Radial glow orb — flowing ambient water-light behind hero content */}
       <div
@@ -97,41 +97,36 @@ export function Hero({ onSubmit, isRunning, initialDraft }: HeroProps) {
         aria-hidden="true"
       />
 
-      {/* Full-bleed wildlife film canvas */}
-      <Reveal variant="reveal-scale" className="pointer-events-none select-none order-2 lg:order-none mx-4 sm:mx-6 mt-10 lg:mx-0 lg:mt-0 relative aspect-[3/4] sm:aspect-[16/10] max-h-[460px] rounded-3xl overflow-hidden lg:aspect-auto lg:max-h-none lg:rounded-none lg:absolute lg:inset-0 lg:z-0">
+      {/* Full-bleed wildlife film canvas — absolute on all breakpoints */}
+      <Reveal variant="reveal-scale" className="pointer-events-none select-none absolute inset-0 z-0 overflow-hidden">
         <BirdHeroMedia
           media={HERO_BIRD_MEDIA}
           fullBleed
-          focalClass="object-cover object-center lg:object-[74%_40%]"
+          focalClass="object-cover object-[50%_30%] lg:object-[74%_40%]"
           style={{ filter: "contrast(1.04) brightness(0.97)" }}
         />
-        {/* Mobile dark overlay */}
+        {/* Light overlay */}
         <div
-          className="pointer-events-none hidden dark:block lg:dark:hidden absolute inset-0 bg-gradient-to-t from-[#141518]/70 via-transparent to-[#141518]/35"
-          aria-hidden="true"
-        />
-        {/* Desktop light overlay — warm parchment fade */}
-        <div
-          className="hidden lg:block dark:hidden absolute inset-0"
+          className="absolute inset-0 dark:hidden"
           aria-hidden="true"
           style={{
             background:
-              "linear-gradient(100deg, rgba(253,251,247,0.95) 0%, rgba(253,251,247,0.80) 36%, rgba(253,251,247,0.22) 62%, rgba(253,251,247,0.0) 100%), linear-gradient(180deg, rgba(253,251,247,0.40) 0%, transparent 22%, transparent 76%, rgba(253,251,247,0.94) 100%)",
+              "linear-gradient(180deg, rgba(253,251,247,0.55) 0%, rgba(253,251,247,0.35) 30%, rgba(253,251,247,0.15) 55%, rgba(253,251,247,0.80) 100%), linear-gradient(100deg, rgba(253,251,247,0.92) 0%, rgba(253,251,247,0.70) 36%, rgba(253,251,247,0.18) 62%, transparent 100%)",
           }}
         />
-        {/* Desktop dark overlay — warm charcoal fade */}
+        {/* Dark overlay */}
         <div
-          className="hidden lg:dark:block absolute inset-0"
+          className="absolute inset-0 hidden dark:block"
           aria-hidden="true"
           style={{
             background:
-              "linear-gradient(100deg, rgba(20,21,24,0.96) 0%, rgba(20,21,24,0.82) 40%, rgba(20,21,24,0.32) 70%, rgba(20,21,24,0.18) 100%), linear-gradient(180deg, rgba(20,21,24,0.52) 0%, transparent 24%, transparent 72%, rgba(20,21,24,0.96) 100%)",
+              "linear-gradient(180deg, rgba(20,21,24,0.6) 0%, rgba(20,21,24,0.35) 30%, rgba(20,21,24,0.25) 55%, rgba(20,21,24,0.90) 100%), linear-gradient(100deg, rgba(20,21,24,0.92) 0%, rgba(20,21,24,0.75) 40%, rgba(20,21,24,0.25) 70%, rgba(20,21,24,0.10) 100%)",
           }}
         />
       </Reveal>
 
-      {/* Hero Content — anchored slightly left for balanced editorial breath beside the bird */}
-      <div className="relative z-10 order-1 lg:order-none mx-auto w-full max-w-[1520px] px-5 sm:px-8 lg:pl-10 lg:pr-12 xl:pl-14">
+      {/* Hero Content */}
+      <div className="relative z-10 mx-auto w-full max-w-[1520px] px-5 sm:px-8 lg:pl-10 lg:pr-12 xl:pl-14">
         <div className="max-w-xl lg:max-w-[550px]">
           <Reveal variant="blur-in" className="mb-8">
             <span className="eyebrow text-[var(--ink-muted)]">Evidence-based verification</span>
