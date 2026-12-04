@@ -8,626 +8,405 @@
   <h1>Internyra — Investigate Before You Apply.</h1>
 
   <p>
-    <strong>A bounded, multi-source AI internship intelligence and verification platform</strong> that investigates internship links, recruiter messages, company claims, and application funnels through evidence-backed public web research.
+    <strong>An evidence-backed AI internship intelligence and verification platform</strong> powered by deterministic security heuristics, SSRF-hardened retrieval, bounded multi-source web research, and isolated persistence.
   </p>
 
   <p>
-    <a href="https://internyra--internyra-385d6.asia-southeast1.hosted.app"><strong>Live Application</strong></a>
+    <a href="https://internyra--internyra-385d6.asia-southeast1.hosted.app"><strong>Live App</strong></a>
     &nbsp;·&nbsp;
-    <a href="#system-architecture"><strong>Architecture</strong></a>
+    <a href="#system-architecture"><strong>System Architecture</strong></a>
+    &nbsp;·&nbsp;
+    <a href="#request-lifecycle"><strong>Request Lifecycle</strong></a>
     &nbsp;·&nbsp;
     <a href="#research-pipeline"><strong>Research Pipeline</strong></a>
     &nbsp;·&nbsp;
-    <a href="#local-installation"><strong>Installation</strong></a>
+    <a href="#caching--concurrency"><strong>Caching &amp; Locks</strong></a>
     &nbsp;·&nbsp;
-    <a href="#api-documentation"><strong>API Reference</strong></a>
+    <a href="#data-model"><strong>Data Model</strong></a>
+    &nbsp;·&nbsp;
+    <a href="#quick-start"><strong>Quick Start</strong></a>
   </p>
 
   <p>
-    <img alt="Next.js 16" src="https://img.shields.io/badge/Next.js-16.4.6-000000?style=flat-square&logo=nextdotjs&logoColor=white" />
+    <img alt="Next.js 16.4.6" src="https://img.shields.io/badge/Next.js-16.4.6-000000?style=flat-square&logo=nextdotjs&logoColor=white" />
     <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-5-3178C6?style=flat-square&logo=typescript&logoColor=white" />
     <img alt="Firebase App Hosting" src="https://img.shields.io/badge/Firebase-App%20Hosting-DD2C00?style=flat-square&logo=firebase&logoColor=white" />
     <img alt="Google Gemini" src="https://img.shields.io/badge/Gemini-3.8%20Flash-4285F4?style=flat-square&logo=googlegemini&logoColor=white" />
     <img alt="OpenAI Fallback" src="https://img.shields.io/badge/OpenAI-GPT--6%20Luna-412991?style=flat-square&logo=openai&logoColor=white" />
-    <img alt="Upstash Redis" src="https://img.shields.io/badge/Upstash-Redis%20Cache-00E9A3?style=flat-square&logo=redis&logoColor=000000" />
+    <img alt="Upstash Redis" src="https://img.shields.io/badge/Upstash-Redis-00E9A3?style=flat-square&logo=redis&logoColor=000000" />
   </p>
   <br />
 </div>
 
-> **Important Investigation Boundary:** Internyra performs bounded public-web research and deterministic heuristic checks. It does not scrape the entire internet or private networks, and it never issues a certification that an offer is "guaranteed safe" or "100% legitimate." Every confirmed fact is tied directly to a retrieved public source.
+> **Verification Boundary:** Internyra performs bounded public-web research and deterministic heuristic analysis. It never scrapes private networks or behind login walls, rejects absolute safety claims (`FORBIDDEN_CLAIMS`), and ties every reported fact to a retrieved public source and verbatim excerpt.
 
 ---
 
-## Table of Contents
+## Overview & Product Evidence Model
 
-- [Visual Application Showcase](#visual-application-showcase)
-- [What Is Internyra?](#what-is-internyra)
-- [Key Features](#key-features)
-- [Investigation Report Showcase](#investigation-report-showcase)
-- [System Architecture](#system-architecture)
-- [Research Pipeline (Stages A–F)](#research-pipeline)
-- [Tech Stack & Languages](#tech-stack)
-- [Redis Caching Architecture](#redis-caching-architecture)
-- [Project Structure](#project-structure)
-- [Local Installation](#local-installation)
-- [Firebase Setup](#firebase-setup)
-- [AI Provider Configuration](#ai-provider-configuration)
-- [Testing](#testing)
-- [Deployment](#deployment)
-- [API Documentation](#api-documentation)
-- [Security, Privacy & Safeguards](#security-and-privacy)
-- [PWA & Mobile Experience](#pwa-and-mobile)
-- [Administration Console](#administration)
-- [Live Application Walkthrough](#live-application-walkthrough)
-- [Known Limitations](#known-limitations)
-- [Contribution & Licensing](#contribution)
-- [Author & Acknowledgement](#author-and-acknowledgement)
+Students routinely encounter shortened URLs (`tinyurl.com`, `forms.gle`), recruiter messages over WhatsApp or Telegram, and unverified internship portals requesting registration or training fees. General chatbots hallucinate company records, fail to safely inspect multi-hop shorteners, and conflate unverified recruiter claims with verified facts.
 
----
+Internyra separates every investigation into **six non-overlapping evidence categories** (`REPORT_SCHEMA_VERSION = "3"`):
 
-## Visual Application Showcase
+| Category | Meaning | Verification Rule |
+|---|---|---|
+| **Confirmed Facts** | Statements proven directly by retrieved public content | Requires URL match + verbatim quote match inside retrieved/hydrated source text |
+| **Submitted Claims** | Assertions from the pasted message or submitted listing | Preserved explicitly as uncorroborated sender statements |
+| **Contradictions** | Direct mismatches between sender claims and public records | Linked to the specific contradicting public observation |
+| **Caution / Risk Indicators** | Deterministic or observed risk patterns (fees, shorteners, free webmail) | Tagged with severity (`low`, `moderate`, `high`) and observed basis |
+| **Reasoned Inferences** | Analytical deductions from structural or identity signals | Labeled separately from direct source facts |
+| **Unknowns & Coverage Gaps** | Unanswered checks (login walls, timeouts, `robots.txt` blocks) | Disclosed openly in Coverage & Limitations |
 
-All desktop and mobile views below were captured directly from the live production deployment at [`internyra--internyra-385d6.asia-southeast1.hosted.app`](https://internyra--internyra-385d6.asia-southeast1.hosted.app).
-
-### Public Landing Page & Immediate Link/Message Entry
-
-Visitors can paste any internship link or recruiter message directly from the hero. Submissions are staged securely behind a short-lived anonymous Firebase identity until account upgrade or sign-in, ensuring no unauthenticated AI usage occurs.
-
+<details>
+<summary><strong>Product Screenshots (Live Production Preview)</strong></summary>
+<br />
 <p align="center">
-  <img src="docs/assets/screenshots/landing-page.png" alt="Internyra Public Landing Page" width="92%" />
+  <img src="docs/assets/screenshots/landing-page.png" alt="Internyra Public Landing Page" width="90%" />
 </p>
-
-### Student Workspace, Submission Flow & Mobile PWA
-
 <table>
   <tr>
     <td width="50%" valign="top">
-      <p><strong>Student Dashboard (<code>/app</code>)</strong><br /><sub>Private Firestore-backed inspection history, status indicators, source counts, and cache markers.</sub></p>
+      <strong>Student Desk (<code>/app</code>)</strong><br />
       <img src="docs/assets/screenshots/student-dashboard.png" alt="Student Verification Workspace" width="100%" />
     </td>
     <td width="50%" valign="top">
-      <p><strong>New Inspection (<code>/app/verify</code>)</strong><br /><sub>Dual URL and message submission flow with confidentiality warnings and optional entity context.</sub></p>
-      <img src="docs/assets/screenshots/new-inspection.png" alt="New Internship Inspection Form" width="100%" />
+      <strong>Evidence Report (<code>/app/reports/[caseId]</code>)</strong><br />
+      <img src="docs/assets/screenshots/investigation-report.png" alt="Investigation Report View" width="100%" />
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <p><strong>Mobile Landing Experience (390×844)</strong><br /><sub>Responsive typography, touch-friendly target entry, and drawer navigation.</sub></p>
-      <img src="docs/assets/screenshots/mobile-landing.png" alt="Mobile Landing Page" width="60%" />
+      <strong>Redirect &amp; Quote Evidence</strong><br />
+      <img src="docs/assets/screenshots/investigation-report-evidence.png" alt="Redirect Chain and Evidence Quotes" width="100%" />
     </td>
     <td width="50%" valign="top">
-      <p><strong>Mobile App Shell & Bottom Bar (390×844)</strong><br /><sub>Installable PWA shell with dedicated bottom navigation for Dashboard, Verify, and Settings.</sub></p>
-      <img src="docs/assets/screenshots/mobile-dashboard.png" alt="Mobile Student Workspace PWA" width="60%" />
+      <strong>New Inspection (<code>/app/verify</code>)</strong><br />
+      <img src="docs/assets/screenshots/new-inspection.png" alt="New Inspection Form" width="100%" />
     </td>
   </tr>
 </table>
-
----
-
-## What Is Internyra?
-
-### The Problem
-
-Students frequently receive unsolicited internship opportunities through shortened links (`tinyurl.com`, `forms.gle`), WhatsApp and Telegram messages, unbranded Google Forms, and look-alike training-program portals claiming affiliations with academic bodies or major technology companies. Many hide registration fees, training upsells, or personal data collection behind fake urgency.
-
-### Why a Single AI Answer Is Not Enough
-
-Asking a general chatbot "Is this internship real?" fails for three engineering reasons:
-1. Unconstrained models **hallucinate corporate details, URLs, and dates** when no public record exists.
-2. Submitting a URL shortener without safe redirect resolution leaves the model **guessing at an opaque link** instead of inspecting the destination form or portal.
-3. Unverified claims and community rumors get **blended together** with factual evidence, creating false confidence or vague refusals.
-
-### How Internyra Approaches Verification
-
-Internyra combines deterministic local verification heuristics, SSRF-hardened target fetching, bounded public-web search grounding, external source hydration, strict Zod schema normalization, and verbatim quote validation before saving any finding:
-
-- **Evidence-linked findings:** Facts require a retrieved public source and a matching quote from retrieved text.
-- **Explicit claim separation:** Distinguishes **Confirmed Facts**, **Submitted Claims**, **Contradictions**, **Caution/Risk Indicators**, **Inferences**, and **Open Unknowns**.
-- **Safe redirect inspection:** Traces multi-hop shorteners while validating every hop against DNS rebinding and private IP ranges.
-- **Per-student history & multi-layer caching:** Upstash Redis reuses bounded research safely across students while writing separate, private Firestore records per student.
-- **Role-separated admin visibility:** Authenticated administrators inspect system telemetry, provider health, usage events, and full investigation reports without viewing unredacted personal student messages.
-
----
-
-## Key Features
-
-### For Students
-- **Authentication:** Email/password registration, Google sign-in, password reset, and secure upgrade/transfer of pre-login visitor submissions (`X-Anonymous-Token` proof-of-possession).
-- **Flexible Intake:** Submit internship/job application URLs or paste WhatsApp, Telegram, email, or offer-letter text.
-- **Company & Opportunity Investigation:** Extracts candidate company names, official website domains, corporate signals, advertised roles, stipend vs. fee disclosures, and accreditation claims (e.g., AICTE/NSDC).
-- **Recruiter & Channel Analysis:** Identifies corporate-domain contacts vs. free webmail, messaging-app handles, or third-party intake forms.
-- **Source-Backed Reports:** Interactive categorized tabs (`Confirmed facts`, `Contradictions`, `Caution signals`, `Submitted & unverified claims`, `Inferences & unknowns`), tiered sources, expandable coverage/queries log, Print Report, Export JSON, and on-demand **Run fresh search**.
-- **Responsive PWA:** Installable progressive web app with bottom mobile navigation and static asset offline fallback (`/offline.html`).
-
-### AI Research Engine
-- **Primary + Fallback Providers:** Google Gemini (`gemini-3.8-flash`) primary with single-retry fallback to OpenAI Responses API (`gpt-6-luna`) on provider errors or `no_usable_sources`.
-- **Two-Stage Architecture:** Separates grounded web search (`googleSearch` / `web_search`) from strict JSON-schema structured synthesis (`REPORT_JSON_SCHEMA`).
-- **Deterministic Query Planning:** Generates targeted searches across official websites, corporate/registry footprints, claimed accreditation portals, community discussions (Reddit/Quora), and fee/complaint reports.
-- **Evidence Guardrails:** Drops unquoted statements, rejects absolute legitimacy claims (`FORBIDDEN_CLAIMS`), detects embedded prompt-injection patterns, and classifies output states (`completed`, `partial`, `needs_review`, `source_unavailable`).
-- **Search Cost Budgets:** Active daily (`100`) and monthly (`2000`) search caps plus per-run query (`6`), source (`8`), and page-fetch (`4`) bounds.
-
-### For Administrators
-- **Verified Admin Access:** Enforced server-side via Firebase non-revoked ID token verification + `admin: true` custom claim + exact `ADMIN_UID` match.
-- **Operations Overview:** Real-time Firestore counts (resilient partial degradation showing `"Unavailable"` rather than synthetic zeroes), Redis/AI switch health, and usage totals.
-- **Full Report Telemetry (`/app/admin/reports/[id]`):** Click any inspection row to view stage-by-stage timelines, executed queries, cache hit/age, latency, fallback reasons, rejected fact counts, and the same student report panels (with pasted `submission.text` stripped for privacy).
-- **Live Infrastructure Diagnostics (`/api/admin/smoke`):** On-demand live probes of Gemini, OpenAI, and Upstash Redis directly from Cloud Run.
-
-### Infrastructure (Verified Live Configuration)
-- **Authentication:** Firebase Authentication (Email/Password, Google OAuth, Anonymous temporary visitor upgrade)
-- **Database:** Cloud Firestore (`asia-southeast1`) with deny-by-default security rules
-- **Hosting & Runtime:** Firebase App Hosting (`internyra`) running managed Cloud Run (`asia-southeast1`)
-- **Caching & Locks:** Upstash Redis (3-layer cache, atomic `SET NX EX` locks, rate limiting, search budget counters)
-- **Secrets:** Google Secret Manager (`GEMINI_API_KEY`, `OPENAI_API_KEY`, `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`)
-
----
-
-## Investigation Report Showcase
-
-Every completed inspection renders an evidence-structured report (`REPORT_SCHEMA_VERSION = "3"`) built around clarity and source accountability. Below is a live production investigation of `https://tinyurl.com/aicteskillbuilding2025`:
-
-<p align="center">
-  <img src="docs/assets/screenshots/investigation-report.png" alt="Completed Investigation Report — Executive Summary, Company, Opportunity & Recruiter Cards" width="92%" />
-</p>
-
-<p align="center">
-  <img src="docs/assets/screenshots/investigation-report-evidence.png" alt="Completed Investigation Report — Redirect Chain & Quote-Verified Facts" width="92%" />
-</p>
-
-### How Evidence Categories Are Separated
-
-| Category | Meaning | Trust Requirement |
-|---|---|---|
-| **Confirmed Facts** | Statements supported directly by retrieved source text | Requires exact URL match + verbatim quote from retrieved/hydrated content |
-| **Submitted Claims** | Assertions made inside the user-submitted link/form/message | Preserved for review without treating sender claims as proven facts |
-| **Contradictions** | Direct conflicts between submitted claims and retrieved evidence | Linked to conflicting source observation |
-| **Caution / Risk Indicators** | Observed fraud/risk patterns (upfront fees, URL shorteners, off-platform chat) | Tagged with severity (`low`, `moderate`, `high`) and basis |
-| **Reasoned Inferences** | Analytical conclusions drawn from multiple signals | Paired explicitly with observed basis |
-| **Unverified Claims & Unknowns** | Material gaps (e.g., uncorroborated accreditation, missing corporate registry) | Listed openly in Coverage & Limitations |
-
-### Report Sections Included
-1. **Executive Summary Banner:** Verdict pill (`STATUS_LABEL`), `reportState`, confidence rating, web-search source count, provider/model tag, cache freshness badge, and `Run fresh search` trigger.
-2. **Company Profile Card:** Entity name, website presence status, official URL, location/sector, and registration/corporate signals if corroborated.
-3. **Opportunity Profile Card:** Program/role title, channel, compensation/fee mentions, and accreditation corroboration status.
-4. **Recruiter & Communication Analysis:** Contact channel classification (`corporate_domain`, `free_webmail`, `messaging_app`, `third_party_form`) and corroboration status.
-5. **Website & Redirect Investigation:** Original URL, step-by-step HTTP redirect hops (`301`/`302`), final resolved destination, and domain alignment.
-6. **Categorized Findings & Evidence Tabs:** Interactive filterable view across Facts, Contradictions, Cautions, Claims, and Inferences.
-7. **Tiered Sources Reviewed:** Tier 1 (`Official / Primary`), Tier 2 (`Directory / Academic / Job Board`), Tier 3 (`Community / Anecdotal` badge), Tier 4 (`Submitted / Other`), HTTP status, and excerpt.
-8. **Expandable Coverage & Limitations:** Search execution status, executed queries, retrieved vs. blocked/robots-disallowed URLs, and unchecked areas.
-9. **Recommended Next Actions:** Practical verification steps tailored to the findings.
+</details>
 
 ---
 
 ## System Architecture
 
+Internyra uses a **thin, untrusted client architecture** backed by an SSR/API boundary on **Firebase App Hosting (Cloud Run, `asia-southeast1`)**. Clients never write directly to Firestore and never hold provider secrets.
+
 ```mermaid
-flowchart TD
-    Student["Student / Visitor Browser (PWA)"] --> NextApp["Next.js 16 App Router (Firebase App Hosting / Cloud Run)"]
-    NextApp --> Auth["Firebase Authentication (ID Tokens & Custom Claims)"]
-    NextApp --> ApiRoutes["Next.js API Routes (Same-Origin, Rate Limits & Server Guards)"]
+flowchart TB
+    subgraph Client["Client & PWA Surface"]
+        UI["Next.js App Router UI (/app, /app/admin, /login)"]
+        SW["Static Service Worker (public/sw.js · Assets Only)"]
+    end
 
-    ApiRoutes --> Pipeline["Inspection Pipeline & Coordinator"]
+    subgraph Runtime["Firebase App Hosting / Cloud Run (asia-southeast1)"]
+        Guard["API Gatekeeper (Same-Origin, Rate Limits, Token & Claim Verification)"]
+        Pipeline["Inspection Orchestrator (src/lib/pipeline/run-inspection.ts)"]
+        Engine["Deterministic Local Engine (URL / Text Rules · src/lib/engine/)"]
+        FetchGuard["SSRF & Network Guard (undici Pinned DNS · RFC-9309 robots.txt)"]
+        Research["Bounded AI Research Coordinator (src/lib/research/coordinator.ts)"]
+    end
 
-    Pipeline --> FetchGuard["URL Retrieval & Redirect Trace (SSRF / DNS Pinning / RFC-9309 robots.txt)"]
-    Pipeline --> SearchEngine["Bounded Search & Synthesis (Gemini 3.8 Flash / OpenAI GPT-6 Luna)"]
-    Pipeline --> RedisCache["Upstash Redis (3-Layer Cache, Locks, Rate Limits & Budget Guard)"]
+    subgraph Platform["Managed Auth, Persistence, Cache & AI"]
+        Auth["Firebase Auth (ID Tokens, Anon Upgrade, Custom Claims)"]
+        Firestore["Cloud Firestore (Authoritative Store · Deny-by-Default Rules)"]
+        Redis["Upstash Redis (3-Layer Cache, SET NX Locks, Quotas)"]
+        Gemini["Google Gemini (gemini-3.8-flash · Primary Search + Synthesis)"]
+        OpenAI["OpenAI Responses API (gpt-6-luna · Single Fallback)"]
+        Secrets["Google Secret Manager (API Keys & Redis Credentials)"]
+    end
 
-    FetchGuard --> Validator["Evidence & Quote Validation (Zod v4 Schema + Tiered Sources)"]
-    SearchEngine --> Validator
-    RedisCache --> Validator
-
-    Validator --> Firestore["Cloud Firestore (asia-southeast1 · Source of Truth)"]
-    Firestore --> StudentUI["Student Core (/app, /app/verify, /app/reports)"]
-    Firestore --> AdminUI["Admin Console (/app/admin, /app/admin/reports)"]
+    UI -->|Firebase ID Token + Same-Origin| Guard
+    UI --- SW
+    Guard --> Auth
+    Guard --> Pipeline
+    Pipeline --> Engine
+    Pipeline --> FetchGuard
+    Pipeline --> Research
+    Research <--> Redis
+    Research -->|Grounded Search + JSON Schema| Gemini
+    Gemini -.->|Single Eligible Fallback| OpenAI
+    FetchGuard -.->|External Public Web| Research
+    Pipeline --> Firestore
+    UI -->|Read Own Docs Only| Firestore
+    Secrets -.->|Runtime Env Mount| Runtime
 ```
 
 ### Layer Responsibilities
-- **Client / PWA (`src/app/`, `src/components/`):** Renders public landing pages, authenticated student workspace, investigation reports, and admin UI. Communicates with API routes using Firebase ID tokens; never stores private secrets.
-- **API Gatekeeper (`src/lib/server/guards.ts`, `src/lib/firebase/admin.ts`):** Verifies same-origin headers, validates non-revoked Firebase ID tokens, enforces rate limits (`checkRateLimit`), and strips server-only lease fields via `publicInspection`.
-- **Research & Security Core (`src/lib/research/`, `src/lib/security/`, `src/lib/engine/`):** Combines deterministic local rule checks (`runVerification`), SSRF-hardened retrieval (`safeFetchUrl`), and two-stage search + synthesis (`runResearch`).
-- **Persistence (`src/lib/store/firestore-store.ts`):** Manages atomic inspection leases (`beginRun`), ownership transfers (`transferPending`), student records (`users/{uid}/inspections/{id}`), job pointers (`inspectionJobs/{id}`), `usageEvents`, and `adminAuditLogs`.
+
+| Layer | Key Modules | Architectural Responsibility |
+|---|---|---|
+| **Client & PWA** | `src/app/`, `src/components/`, `public/sw.js` | Renders editorial landing, student workspace, categorized report tabs, and admin console. Service worker (`internyra-static-v3`) caches immutable static assets and `/offline.html` only, purging caches on logout. |
+| **API Gatekeeper** | `src/lib/server/guards.ts`, `src/lib/firebase/admin.ts` | Rejects foreign `Origin` mutations (`403 CROSS_ORIGIN`), checks sliding-window rate limits, verifies non-revoked Firebase ID tokens (`checkRevoked: true`), enforces admin dual gates, and strips internal lease fields. |
+| **Inspection Coordinator** | `src/lib/pipeline/run-inspection.ts` | Acquires atomic Firestore run lease (`LEASE_MS = 3m`), resolves L3 cache or Redis stampede locks, runs deterministic + AI research pipelines, strips raw submitted message text, and records telemetry. |
+| **Deterministic Engine** | `src/lib/engine/` | Executes instant zero-cost checks (IDN/Cyrillic homoglyphs, URL shorteners, non-standard ports, upfront fee pressure patterns, chat-only recruitment cues). |
+| **Network Guard** | `src/lib/security/fetch-guard.ts` | Enforces `http`/`https` ports `80`/`443` only, blocks private/loopback/metadata IPs, pins validated DNS at TCP connect time via `undici` (`guardedLookup`), traces capped redirects, enforces `robots.txt`, 8s timeout, and 1 MB body cap. |
+| **Research Core** | `src/lib/research/` | Runs Stages A–F: input normalization, PII-masked query planning, bounded web search + page hydration, Zod v4 schema synthesis, and verbatim quote matching. |
+| **Persistence & Cache** | `src/lib/store/firestore-store.ts`, `src/lib/cache/redis.ts` | Cloud Firestore stores authoritative per-student reports, job metadata, usage events, and admin audits. Upstash Redis serves non-authoritative caching, distributed locks, rate-limit windows, and search budgets. |
+
+---
+
+## Request Lifecycle
+
+Visitors can paste a link or message directly on `/` without pre-creating an account, yet **zero AI compute runs before verified sign-in**:
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Visitor as Student / Visitor
+    participant Browser as Client PWA
+    participant Auth as Firebase Auth
+    participant API as Next.js API Routes
+    participant Redis as Upstash Redis
+    participant Engine as Research Engine (A-F)
+    participant DB as Cloud Firestore
+
+    Visitor->>Browser: Paste internship URL or recruiter text on /
+    Browser->>Auth: Ensure anonymous session (if signed out)
+    Browser->>API: POST /api/inspections (Bearer ID Token)
+    API->>DB: Save isolated record (status: pending_auth)
+    API-->>Browser: 201 + signed X-Anonymous-Token proof
+    Browser-->>Visitor: Open AuthDialog (Login / Google / Signup)
+
+    Visitor->>Auth: Authenticate real student account
+    Browser->>API: POST /api/inspections/claim (Bearer + X-Anonymous-Token)
+    API->>DB: Verify proof & transfer ownership (status: queued)
+
+    Browser->>API: POST /api/inspections/[id]/run (checkRevoked: true)
+    API->>DB: Atomic lease beginRun() -> status: running (3m TTL)
+    API->>Redis: Check L3 Analysis Cache (unless refresh: true)
+
+    alt Cache Hit
+        Redis-->>API: Validated ResearchReport + metadata
+    else Cache Miss
+        API->>Redis: Acquire stampede lock (SET NX EX 150s)
+        API->>Engine: Run Local Heuristics + Stages A-F + Quote Verification
+        Engine-->>API: Normalized ResearchReport
+        API->>Redis: Populate L3 Cache & release lock (Lua token check)
+    end
+
+    API->>DB: Save report, purge raw submission.text, status: completed
+    API-->>Browser: Streamed / fetched report UI (publicInspection)
+```
 
 ---
 
 ## Research Pipeline
 
-All inspection runs (`POST /api/inspections/[id]/run`, `maxDuration = 240`) follow an atomic lease-protected flow coordinated by [coordinator.ts](src/lib/research/coordinator.ts):
+Every live execution (`POST /api/inspections/[id]/run`, `maxDuration = 240s`) runs a deterministic 6-stage coordinator in [coordinator.ts](src/lib/research/coordinator.ts):
 
 ```mermaid
 flowchart LR
-    A["Stage A: Input Normalization & Redirect Trace"] --> B["Stage B: Query Planning (Max 6 Queries)"]
-    B --> C["Stage C: Grounded Web Search (Gemini -> OpenAI Fallback)"]
-    C --> D["Stage D: Bounded Page Hydration (Max 4 Public Pages)"]
+    A["Stage A: Normalize & Safe Redirect Trace"] --> B["Stage B: PII-Free Query Planning"]
+    B --> C["Stage C: Grounded Search (Gemini -> OpenAI)"]
+    C --> D["Stage D: Bounded Hydration (Max 4 Pages)"]
     D --> E["Stage E: Strict JSON Schema Synthesis"]
-    E --> F["Stage F: Verbatim Quote & Source Tier Validation"]
+    E --> F["Stage F: Quote & Tier Verification (1-4)"]
 ```
 
-1. **Stage A — Input Acquisition & Normalization ([normalize.ts](src/lib/research/normalize.ts), [fetch-guard.ts](src/lib/security/fetch-guard.ts)):**
-   Safely follows HTTP redirects, validates every hop for SSRF, enforces RFC-9309 `Allow`/`Disallow` `robots.txt` rules, extracts `finalUrl`, `title`, text, and `contentHash`, parses company/program titles, detects URL shorteners/forms/free-mail channels, and masks personal emails/phones before downstream search.
-2. **Stage B — Search Query Planning ([search-plan.ts](src/lib/research/search-plan.ts)):**
-   Generates deterministic, PII-free queries targeting official company domains, LinkedIn/corporate records, claimed accreditations (e.g., AICTE/NSDC/UGC), student reviews (Reddit/Quora), and fee complaints.
-3. **Stage C — Grounded Public Web Search ([providers.ts](src/lib/research/providers.ts)):**
-   Checks Layer 2 Redis company cache and `checkAndConsumeSearchBudget`. Calls Gemini `googleSearch` (or falls back once to OpenAI `web_search` on eligible errors or empty citations) and unwraps grounding redirect URLs safely via `resolveSafeRedirectUrl`.
-4. **Stage D — Bounded Public Page Hydration:**
-   Fetches up to `AI_SEARCH_MAX_FETCH_PAGES` unique non-social public citations (checking Layer 1 cache first), recording retrieval outcomes (`retrieved`, `robots_disallowed`, `http_error`, `timeout`, `blocked`).
-5. **Stage E — Structured Synthesis:**
-   Executes schema-guided JSON generation (`REPORT_JSON_SCHEMA`, `maxOutputTokens: 4096`) with Zod array preprocessors (`coerceStringList`). Performs **at most one** JSON repair retry if validation fails, without re-running paid web search.
-6. **Stage F — Evidence & Citation Validation ([sources.ts](src/lib/research/sources.ts)):**
-   Matches fact quotes verbatim against retrieved page/hydrated text, drops unsupported statements (`droppedUnsupportedFacts`), classifies source Trust Tiers `1–4`, applies prompt-injection downgrades, and computes `reportState` (`completed`, `partial`, `needs_review`, `source_unavailable`).
+1. **Stage A — Normalization & Redirect Resolution ([normalize.ts](src/lib/research/normalize.ts), [fetch-guard.ts](src/lib/security/fetch-guard.ts)):** Follows redirects safely hop-by-hop with SSRF DNS pinning, parses title/text/`contentHash`, masks emails/phones, and classifies contact channels (`corporate_domain`, `free_webmail`, `messaging_app`, `third_party_form`).
+2. **Stage B — Deterministic Query Planning ([search-plan.ts](src/lib/research/search-plan.ts)):** Generates up to **6** targeted, PII-free queries covering corporate identity, claimed accreditations (e.g., AICTE/NSDC/UGC), listings, and community complaint discussions.
+3. **Stage C — Bounded Search Grounding ([providers.ts](src/lib/research/providers.ts)):** Consumes global search budgets (`AI_SEARCH_DAILY_LIMIT`, `AI_SEARCH_MONTHLY_LIMIT`), checks Layer 2 company cache, calls Gemini (`gemini-3.8-flash` with `googleSearch`), and falls back **at most once** to OpenAI (`gpt-6-luna` with `web_search`) on eligible provider failures or empty citations.
+4. **Stage D — Bounded Public Hydration:** Fetches up to **4** unique non-social citation pages (reusing Layer 1 Redis cache where warm) while honoring `robots.txt` rules and tracking outcomes (`retrieved`, `robots_disallowed`, `http_error`, `timeout`, `blocked`).
+5. **Stage E — Schema-Constrained Synthesis:** Synthesizes `ResearchReportSchema` JSON (`maxOutputTokens: 4096`) with per-request prompt-injection fences (`fence()`), allowing **at most one** syntax repair retry without re-running paid web search.
+6. **Stage F — Quote Verification & Trust Classification ([sources.ts](src/lib/research/sources.ts)):** Drops unsupported statements missing verbatim quotes in retrieved text (`droppedUnsupportedFacts`), blocks absolute safety phrases (`FORBIDDEN_CLAIMS`), assigns Source Trust Tiers `1–4` (`Official`, `Academic/Directory`, `Community/Anecdotal`, `Other`), applies injection safety downgrades (`detectPromptInjection`), and outputs `reportState` (`completed`, `partial`, `needs_review`, `source_unavailable`).
+
+---
+
+## Caching & Concurrency
+
+Upstash Redis accelerates repeated lookups and coordinates concurrent requests while keeping **Cloud Firestore as the single permanent database**. Every Redis call degrades safely to pass-through execution or in-memory process fallbacks when Redis is unavailable.
+
+```mermaid
+flowchart TD
+    Req["Incoming Run Request"] --> Refresh{"refresh === true?"}
+    Refresh -->|Yes| Lock
+    Refresh -->|No| L3{"L3 Analysis Cache Hit?"}
+    L3 -->|Hit| Clone["Write Isolated Student Inspection (fromCache: true)"]
+    L3 -->|Miss| Lock["Acquire Atomic Lock (SET NX EX 150s)"]
+    Lock -->|Contended| Wait["Poll Cache Briefly to Deduplicate Paid Search"]
+    Wait --> HitAfterWait{"Populated?"}
+    HitAfterWait -->|Yes| Clone
+    HitAfterWait -->|No| Run
+    Lock -->|Acquired| L2{"L2 Company Cache & Search Budget Check"}
+    L2 --> Run["Stages C-F + L1 Page Cache Lookup"]
+    Run --> Write["Store in L3 Cache + Student Firestore Record"]
+    Write --> Unlock["Lua Ownership Token Release (EVAL)"]
+```
+
+| Layer | Key Prefix & Normalization | TTL | Privacy & Isolation Boundary |
+|---|---|---|---|
+| **Layer 1: Page Cache** | `internyra:page:v1:<sha256>` (tracking params stripped) | `4 hours` | Public URL HTML-extracted text only |
+| **Layer 2: Company Cache** | `internyra:company:v1:<sha256>` (lowercased entity key) | `18 hours` | Search notes, queries & public citations only; zero student message text |
+| **Layer 3: Analysis Cache** | `internyra:analysis:<kind>:<verHash>:<contentHash>` | `12h` (link) / `24h` (message) | Keyed by parser/prompt/schema/strategy versions; reused results always write **separate** Firestore records per user |
+
+- **Rate Limiting (`checkRateLimit`):** Redis `INCR` + `EXPIRE NX` pipeline counters per authenticated UID / IP bucket with local memory fallback.
+- **Search Quotas (`checkAndConsumeSearchBudget`):** Atomic daily (`internyra:budget:search:day:YYYY-MM-DD`) and monthly (`internyra:budget:search:month:YYYY-MM`) counters prevent runaway provider search billing.
+
+---
+
+## Data Model
+
+Firestore uses strict server-only ownership isolation (`asia-southeast1`) defined in [firestore.rules](firestore.rules) and [firestore.indexes.json](firestore.indexes.json):
+
+```mermaid
+erDiagram
+    USERS {
+        string uid PK
+        string email
+        string provider
+        string createdAt
+        string lastSeenAt
+    }
+    INSPECTIONS {
+        string id PK
+        string ownerUid FK
+        string status "pending_auth | queued | running | completed | failed"
+        string inputType "link | message"
+        string leaseExpiresAt "3m server lease"
+        object submission "raw text purged on finish"
+        object research "Report v3 validated JSON"
+    }
+    INSPECTION_JOBS {
+        string id PK
+        string ownerUid FK
+        string status
+        number attempts
+    }
+    USAGE_EVENTS {
+        string id PK
+        string type "run | cache | provider | rate_limit"
+        string createdAt
+    }
+    ADMIN_AUDIT_LOGS {
+        string id PK
+        string adminUid
+        string action
+        string targetId
+        string createdAt
+    }
+
+    USERS ||--o{ INSPECTIONS : "owns (read-only client)"
+    USERS ||--o{ INSPECTION_JOBS : "tracked by (server-only)"
+```
+
+- **State Machine:** `pending_auth` → `queued` → `running` (`LEASE_MS = 3m` takeover protection) → `completed` | `failed`.
+- **Composite & Collection-Group Indexes:** `inspections (status ASC, createdAt ASC)` supports bounded 24h cleanup of abandoned `pending_auth` records; `inspections.createdAt` (`DESC`) supports cursor-paginated student history and admin inspection tables.
+
+---
+
+## Security & Trust Boundaries
+
+| Trust Boundary | Enforcement Mechanism | Source |
+|---|---|---|
+| **Firestore Access Control** | Deny-by-default rules: **zero client writes anywhere**. Students can read only `users/{uid}/**`; `inspectionJobs`, `usageEvents`, and `adminAuditLogs` allow zero client access. | [firestore.rules](firestore.rules) |
+| **Admin Dual Gate** | Requires non-revoked Firebase ID token + `admin === true` custom claim + exact server `uid === ADMIN_UID` match + non-anonymous session. All admin views log to `adminAuditLogs`. | [guards.ts](src/lib/server/guards.ts) |
+| **SSRF & DNS Pinning** | Blocks private/loopback/link-local/metadata IPs on initial URL and every redirect; pins validated IP via `undici` `guardedLookup` to prevent DNS rebinding. | [fetch-guard.ts](src/lib/security/fetch-guard.ts) |
+| **Prompt Injection Defense** | Untrusted pages and pasted outreach are wrapped in randomized per-request boundary delimiters (`fence()`), with heuristic escalation (`detectPromptInjection`) forcing caution states. | [prompts.ts](src/lib/research/prompts.ts) |
+| **Data Minimization** | Raw submitted `submission.text` is discarded from Firestore immediately when an inspection finishes (preserving only length and truncated hash) and excluded from admin routes. Account deletion cascades across Firestore and Auth. | [run-inspection.ts](src/lib/pipeline/run-inspection.ts) |
+
+---
+
+## API Reference & Codebase Map
+
+All API handlers return `Cache-Control: no-store`, `X-Request-Id`, and `{ error: { code, message, requestId } }` JSON on failure.
+
+<details>
+<summary><strong>API Endpoints (11 Route Handlers)</strong></summary>
+
+| Group | Endpoint | Auth Level | Purpose |
+|---|---|---|---|
+| **Health** | `GET /api/status` | Public | Runtime AI availability flag (`{ aiEnabled }`) |
+| **Intake** | `POST /api/inspections` | Firebase ID Token (`allowAnonymous`) | Validates URL/text; creates `pending_auth` (anon) or `queued` (student) |
+| **History** | `GET /api/inspections` | Firebase ID Token (`allowAnonymous`) | Cursor-paginated inspections scoped to caller UID |
+| **Claim** | `POST /api/inspections/claim` | Signed-in non-anon (`checkRevoked`) | Upgrades or transfers pending inspection (`X-Anonymous-Token` proof) |
+| **Record** | `GET / DELETE /api/inspections/[id]` | Firebase ID Token (`allowAnonymous`) | Read/delete owner record (`publicInspection` strips lease internals) |
+| **Pipeline** | `POST /api/inspections/[id]/run` | Signed-in non-anon (`checkRevoked`) | Acquires atomic lease, checks caches, executes local checks + Stages A–F |
+| **Account** | `DELETE /api/user/account` | Signed-in non-anon (`checkRevoked`) | Deletes user profile, all inspections/jobs, and Auth identity |
+| **Admin** | `GET /api/admin/data` | Verified Admin (Claim + `ADMIN_UID`) | Returns `?view=overview\|users\|inspections\|usage` (audited) |
+| **Admin** | `GET /api/admin/inspections/[id]` | Verified Admin (Claim + `ADMIN_UID`) | Full sanitized inspection + telemetry (`submission.text` omitted; audited) |
+| **Diagnostics** | `POST /api/admin/smoke` | Verified Admin (Claim + `ADMIN_UID`) | Live Gemini, OpenAI, Redis, and env-presence smoke probes inside Cloud Run |
+
+</details>
+
+<details>
+<summary><strong>Architecture Directory Map</strong></summary>
+
+```text
+Internyra/
+├── apphosting.yaml              # Cloud Run deployment config & Secret Manager env mounts
+├── firebase.json                # Auth providers, Firestore rules/indexes & local emulators
+├── firestore.rules              # Deny-by-default rules (zero client writes)
+├── firestore.indexes.json       # Composite & collection-group cursor/cleanup indexes
+├── next.config.ts               # Next.js 16 security headers & Cache Components config
+├── public/
+│   ├── brand/                   # Logo SVGs & standalone PWA icons
+│   ├── images/                  # Curated photography & editorial product assets
+│   ├── media/                   # Hero wildlife film (.webm / .mp4) & poster fallback
+│   ├── manifest.json            # PWA manifest (display: standalone, start_url: /app)
+│   ├── offline.html             # Safe offline fallback (never caches private reports)
+│   └── sw.js                    # Static asset service worker + logout cache purge
+├── src/
+│   ├── app/                     # App Router pages, API handlers & Admin Console
+│   ├── components/              # Editorial web sections, AppShell, Report panels & UI primitives
+│   └── lib/
+│       ├── cache/redis.ts       # Upstash Redis L1/L2/L3 caches, locks, limits & search budgets
+│       ├── config/env.ts        # Strict Zod v4 client/server environment validation
+│       ├── engine/              # Deterministic URL/text/file inspection rules
+│       ├── firebase/            # Client SDK context & Admin SDK token/claim verification
+│       ├── pipeline/            # Orchestration & atomic run-lease coordination
+│       ├── research/            # Stages A-F modules (normalize, search-plan, providers, sources)
+│       ├── security/            # SSRF guard, pinned DNS lookup & RFC-9309 robots.txt
+│       └── store/               # Cloud Firestore repository & audit telemetry
+└── tests/
+    ├── unit/                    # Vitest suites (security, cache, pipeline, routes, research v3)
+    ├── rules/                   # Firestore emulator security-rule isolation tests
+    └── e2e/                     # Playwright accessibility (axe), security, PWA & UI flows
+```
+
+</details>
 
 ---
 
 ## Tech Stack
 
-### Application & Infrastructure Stack
-
-| Category | Verified Technology | Notes |
-|---|---|---|
-| **Framework** | Next.js `16.4.6` | App Router, Cache Components, `partialPrefetching` |
-| **UI Library** | React `19.3.0`, Lucide React `1.59.0`, Three.js `0.186.1` | Interactive 3D Evidence Lens hero + icon system |
-| **Styling** | Tailwind CSS v4 (`@tailwindcss/turbopack`) | Configured in `next.config.ts` and `src/app/globals.css` |
-| **Validation** | Zod `4.6.7` | Environment, API payload, and LLM output schemas |
-| **Authentication** | Firebase Authentication (`firebase` `13.2.0`, `firebase-admin` `14.5.0`) | Email/password, Google OAuth, anonymous upgrade, admin custom claims |
-| **Database** | Cloud Firestore (`asia-southeast1`) | Server-managed records, collection-group indexes, deny-by-default rules |
-| **Hosting & Runtime** | Firebase App Hosting & Cloud Run | Managed Next.js SSR/API container (`cpu: 1`, `memoryMiB: 512`) |
-| **Primary AI** | Google Gemini (`gemini-3.8-flash` via `@google/genai` `3.1.0`) | Google Search grounding + `responseJsonSchema` synthesis |
-| **Fallback AI** | OpenAI Responses API (`gpt-6-luna` via `openai` `7.55.0`) | `web_search` tool + structured JSON schema synthesis |
-| **Cache & Coordination** | Upstash Redis (`@upstash/redis` `1.41.0`) | HTTP REST cache, atomic locks, rate limits, search budgets |
-| **HTTP Fetching** | `undici` `8.12.4` | Custom `Agent` pinned DNS lookup (`guardedLookup`) for SSRF safety |
-| **Secrets** | Google Secret Manager | Mounted to Cloud Run runtime via `apphosting.yaml` |
-| **Testing** | Vitest `5.0.5`, Playwright `1.64.1`, `@axe-core/playwright` `4.14.0`, `@firebase/rules-unit-testing` `6.0.0` | Unit/integration, security rules, E2E, and WCAG accessibility |
-
-### Repository Languages
-
-Based on direct file audit across `src/` and `scripts/` (configuration formats and markup/stylesheets kept separate from programming languages):
-
-- **Programming Languages:** TypeScript (`src/`, `scripts/`, `tests/`, `vitest.config.mts`, `playwright.config.ts`), JavaScript (`public/sw.js`, `eslint.config.mjs`)
-- **Markup & Stylesheets:** CSS (`src/app/globals.css`), HTML (`public/offline.html`), SVG (`public/brand/*.svg`)
-- **Configuration & Policy:** JSON (`package.json`, `firestore.indexes.json`, `firebase.json`, `public/manifest.json`), YAML (`apphosting.yaml`), Firestore Rules (`firestore.rules`)
-
-### Development Tools
-- **Version Control:** Git, GitHub
-- **Runtime / Package Manager:** Node.js (`>=20.9.0`), npm
-- **CLIs & Build:** Firebase CLI (`firebase`), Google Cloud SDK (`gcloud`), Google Cloud Build, `tsx` (`4.23.15`)
+| Layer | Technology |
+|---|---|
+| **Framework & UI** | Next.js `16.4.6` (App Router), React `19.3.0`, TypeScript `5`, Tailwind CSS v4, Lucide React `1.59.0` |
+| **Validation & Network** | Zod `4.6.7`, `undici` `8.12.4` (DNS-pinned HTTP agent) |
+| **Auth, DB & Hosting** | Firebase Auth (`13.2.0` / `firebase-admin` `14.5.0`), Cloud Firestore (`asia-southeast1`), Firebase App Hosting / Cloud Run, Google Secret Manager |
+| **AI Providers** | Google Gemini (`@google/genai` `3.1.0`, `gemini-3.8-flash`) primary + OpenAI (`openai` `7.55.0`, `gpt-6-luna`) single fallback |
+| **Caching & Testing** | Upstash Redis (`@upstash/redis` `1.41.0`), Vitest `5.0.5`, Playwright `1.64.1`, `@axe-core/playwright` `4.14.0`, `@firebase/rules-unit-testing` `6.0.0` |
 
 ---
 
-## Redis Caching Architecture
+## Quick Start
 
-Upstash Redis acts strictly as a low-latency cache, lock, rate-limiter, and search-budget layer. **Cloud Firestore remains the authoritative permanent database.** All features degrade safely if Redis is unconfigured or temporarily unreachable.
-
-```mermaid
-flowchart TD
-    Req["Inspection Request (URL or Message)"] --> Norm["Normalize URL & Strip Tracking Params"]
-    Norm --> L3{"Layer 3 Cache Hit? (Analysis 12h/24h)"}
-    L3 -->|Yes| Clone["Write New Isolated Record to Student's Firestore Tree (fromCache: true)"]
-    L3 -->|No| Lock["Acquire Atomic Lock (SET NX EX 150s)"]
-    Lock -->|Contended| Wait["Poll Cache Briefly to Avoid Duplicate Paid Work"]
-    Lock -->|Acquired| L2{"Layer 2 Company Cache? (18h) / Budget Check"}
-    L2 --> SearchRun["Execute Grounded Search + Layer 1 Page Cache (4h) + Synthesis"]
-    SearchRun --> Save["Write Report to Redis Cache + Student Firestore Record"]
-    Save --> Unlock["Release Ownership Lock"]
-```
-
-| Layer | Purpose | Key Pattern | TTL | Privacy Rule |
-|---|---|---|---|---|
-| **Layer 1: Page Cache** | Public retrieved web pages & HTTP metadata | `internyra:page:v1:<sha256>` | 4 hours | Public URL content only; tracking params stripped |
-| **Layer 2: Company Search Cache** | Company search summaries, executed queries & citations | `internyra:company:v1:<sha256>` | 18 hours | Normalized company name only; zero student message PII |
-| **Layer 3: Opportunity Analysis Cache** | Reusable validated `ResearchReport` keyed by content, parser/prompt/schema versions & provider strategy | `internyra:analysis:<kind>:<verHash>:<contentHash>` | 12h (`link`) / 24h (`message`) | Reused across students as **separate** Firestore records; bypassed via `{ refresh: true }` |
-
-Additional Redis controls:
-- **Atomic Stampede Locks:** `acquireLock` uses `SET <key> <token> NX EX 150`; `releaseLock` compares ownership tokens via Lua `EVAL` before deleting.
-- **Sliding Window Rate Limits:** `checkRateLimit` uses Redis `INCR` + `EXPIRE NX` pipeline with per-instance memory fallback.
-- **Search Budget Counters:** `checkAndConsumeSearchBudget` increments `internyra:budget:search:day:YYYY-MM-DD` and `internyra:budget:search:month:YYYY-MM` against configurable ceilings.
-
----
-
-## Project Structure
-
-```text
-Internyra/
-├── apphosting.yaml                      # Firebase App Hosting Cloud Run config, public env & Secret Manager bindings
-├── firebase.json                        # Auth providers, Firestore rules/indexes, emulator ports, App Hosting ignore list
-├── firestore.rules                      # Deny-by-default security rules (client read own tree only; zero client writes)
-├── firestore.indexes.json               # Composite + collection-group indexes (createdAt, status, id)
-├── next.config.ts                       # Next.js 16 configuration, strict HTTP security headers, Turbopack CSS loader
-├── package.json                         # Dependencies and npm scripts
-├── .env.example                         # Safe environment variable template
-├── public/
-│   ├── brand/                           # Official SVGs (logo-full, logo-full-dark, logo-icon, favicon) & PWA PNG icons
-│   ├── images/internyra/                # Curated product photography WebP/JPG assets
-│   ├── manifest.json                    # Web App Manifest (standalone PWA config)
-│   ├── offline.html                     # Safe offline navigation fallback (never caches private reports)
-│   └── sw.js                            # Service worker (caches immutable static assets only; clears caches on logout)
-├── scripts/
-│   ├── set-admin-claim.ts               # Provision single verified admin custom claim & print ADMIN_UID
-│   ├── smoke-ai.ts                      # Opt-in live check for Gemini and OpenAI API access
-│   └── smoke-redis.ts                   # Opt-in live PING, TTL & SET NX lock check against Upstash Redis
-├── src/
-│   ├── app/
-│   │   ├── api/
-│   │   │   ├── admin/
-│   │   │   │   ├── data/route.ts        # GET admin overview, users, inspections & usage telemetry
-│   │   │   │   ├── inspections/[id]/route.ts # GET full sanitized inspection report & telemetry (admin only)
-│   │   │   │   └── smoke/route.ts       # POST live Gemini/OpenAI/Redis diagnostics from Cloud Run
-│   │   │   ├── inspections/
-│   │   │   │   ├── route.ts             # POST create inspection / GET paginated student list
-│   │   │   │   ├── claim/route.ts       # POST upgrade/transfer anonymous pending inspection
-│   │   │   │   └── [id]/
-│   │   │   │       ├── route.ts         # GET / DELETE owner-scoped inspection
-│   │   │       │       └── run/route.ts     # POST atomic lease execution of local + AI pipeline
-│   │   │   ├── status/route.ts          # GET dynamic AI availability status
-│   │   │   └── user/account/route.ts    # DELETE account & cascade delete Firestore records
-│   │   ├── app/
-│   │   │   ├── page.tsx                 # Student workspace dashboard
-│   │   │   ├── verify/page.tsx          # New inspection submission form
-│   │   │   ├── reports/[caseId]/page.tsx# Investigation report & deterministic verification view
-│   │   │   ├── settings/page.tsx        # Profile, PWA install trigger, data retention & account deletion
-│   │   │   └── admin/
-│   │   │       ├── page.tsx             # Protected Admin Intelligence Console
-│   │   │       └── reports/[id]/page.tsx# Admin telemetry + full report inspection page
-│   │   ├── auth/ login/ signup/         # Authentication routes
-│   │   ├── privacy/ terms/              # Policy pages
-│   │   └── page.tsx                     # Public editorial landing page & visitor checker
-│   ├── components/                      # Auth dialogs, 3D Lens, PWA install, report panels, admin/student UI
-│   ├── lib/
-│   │   ├── cache/redis.ts               # Upstash Redis multi-layer cache, locks, rate limits & budgets
-│   │   ├── config/                      # Client/server Zod environment schemas
-│   │   ├── engine/                      # Deterministic URL/text/file rule verification engine
-│   │   ├── firebase/                    # Client SDK, auth context & Admin SDK token verification
-│   │   ├── pipeline/run-inspection.ts   # End-to-end inspection orchestrator
-│   │   ├── research/                    # normalize, search-plan, providers, sources, coordinator, prompts, types
-│   │   ├── security/fetch-guard.ts      # SSRF guard, DNS pinning, redirect resolver, RFC-9309 robots.txt
-│   │   ├── server/                      # Guards, HTTP helpers, same-origin checks
-│   │   └── store/firestore-store.ts     # Cloud Firestore repository implementation
-│   └── types/verification.ts            # Core local engine interfaces
-├── tests/
-│   ├── unit/                            # Vitest unit, security, cache, pipeline & route suites
-│   ├── rules/                           # Firestore security rules emulator tests
-│   └── e2e/                             # Playwright accessibility, security, PWA, student & admin flows
-└── docs/
-    ├── assets/screenshots/              # Live production screenshots rendered in this README
-    ├── ARCHITECTURE.md                  # Data model & trust boundary documentation
-    ├── DEPLOYMENT.md                    # Firebase setup, Secret Manager & rollout checklist
-    └── INTERNYRA_RESEARCH_ENGINE_AND_REPORTING_HANDOFF.md
-```
-
----
-
-## Local Installation
-
-### Prerequisites
-- **Node.js:** `>= 20.9.0` (verified on Node v26 locally; matches `package.json` `engines`)
-- **npm:** Included with Node.js
-- **Java:** Required only when running Firebase Auth/Firestore emulators (`npm run test:rules`, `npm run test:e2e`)
-
-### 1. Clone & Install
+**Prerequisites:** Node.js `>= 20.9.0` (and Java if running Firebase Emulator tests).
 
 ```bash
 git clone https://github.com/AbhishekkSwamii/Internyra.git
 cd Internyra
 npm install
+cp .env.example .env.local   # Add your Firebase Web config & optional AI/Redis keys
+npm run dev                  # http://localhost:3000
 ```
-
-### 2. Configure Environment (`.env.local`)
-
-Copy `.env.example` into `.env.local` and fill in safe local values. **Never commit `.env`, `.env.local`, or place server secrets under `NEXT_PUBLIC_`.**
 
 ```bash
-cp .env.example .env.local
+# Verification checks
+npm run typecheck && npm run lint && npm test
+npx next build --webpack     # Production build (use --webpack on Node 26+ if Turbopack exits)
+npm run test:rules           # Firestore rules isolation tests (requires Emulator / Java)
+npm run test:e2e             # Full Playwright suite against local Firebase Emulators
 ```
 
-| Variable | Scope | Purpose | Default / Safe Dev Value |
-|---|---|---|---|
-| `NEXT_PUBLIC_FIREBASE_API_KEY` | Public client | Firebase Web API key | Project Firebase Web key |
-| `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN` | Public client | Firebase Auth domain | `<project>.firebaseapp.com` |
-| `NEXT_PUBLIC_FIREBASE_PROJECT_ID` | Public client | Firebase Project ID | `<project-id>` |
-| `NEXT_PUBLIC_FIREBASE_APP_ID` | Public client | Firebase Web App ID | `<app-id>` |
-| `FIREBASE_PROJECT_ID` | Server only | Admin SDK project target | `<project-id>` |
-| `FIREBASE_CLIENT_EMAIL` | Server optional | Local service account email (optional with ADC) | Leave blank if using `gcloud` ADC |
-| `FIREBASE_PRIVATE_KEY` | Private secret | Local service account key (optional with ADC) | Never commit or expose |
-| `GEMINI_API_KEY` | Private secret | Google Gemini API key | Keep local only |
-| `GEMINI_MODEL` | Server config | Primary Gemini model ID | `gemini-3.8-flash` |
-| `OPENAI_API_KEY` | Private secret | OpenAI Responses API key | Keep local only |
-| `OPENAI_MODEL` | Server config | Fallback OpenAI model ID | `gpt-6-luna` |
-| `AI_PROVIDER_ORDER` | Server config | Provider evaluation order | `gemini,openai` |
-| `AI_INSPECTIONS_ENABLED` | Server config | Master AI execution kill switch | `false` (set `true` once keys tested) |
-| `AI_WEB_SEARCH_ENABLED` | Server config | Enables live Stage C search grounding | `false` (enable with budgets configured) |
-| `AI_TIMEOUT_MS` | Server config | Provider HTTP timeout (`5000`–`120000`) | `60000` |
-| `AI_SEARCH_MAX_QUERIES` | Server config | Max planned queries per run (`1`–`10`) | `6` |
-| `AI_SEARCH_MAX_SOURCES` | Server config | Max search citations retained (`1`–`15`) | `8` |
-| `AI_SEARCH_MAX_FETCH_PAGES` | Server config | Max external pages hydrated (`0`–`8`) | `4` |
-| `AI_SEARCH_DAILY_LIMIT` | Server config | Daily live search cap (`1`–`50000`) | `100` |
-| `AI_SEARCH_MONTHLY_LIMIT` | Server config | Monthly live search cap (`1`–`200000`) | `2000` |
-| `UPSTASH_REDIS_REST_URL` | Private secret | Upstash Redis REST endpoint | Optional locally |
-| `UPSTASH_REDIS_REST_TOKEN` | Private secret | Upstash Redis bearer token | Optional locally |
-| `ADMIN_UID` | Server config | Single verified admin Firebase UID | Set from `npm run admin:claim` |
-| `APP_BASE_URL` | Server config | Local/production origin check base | `http://localhost:3000` |
-
-### 3. Start Local Development
-
-```bash
-npm run dev
-```
-
-Open **`http://localhost:3000`**.
+> For complete environment variables, Firebase Console provider setup, Secret Manager commands, and App Hosting deployment steps, see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ---
 
-## Firebase Setup
+## Known Boundaries & Authorship
 
-1. **Create / Select Firebase Project:** Provision Firestore in your target region (e.g., `asia-southeast1`) and copy web configuration values into `.env.local` and `apphosting.yaml`.
-2. **Authentication Providers (`firebase.json`):** Enable Anonymous, Email/Password, and Google Sign-In. In **Firebase Console → Authentication → Settings → Authorized domains**, add your App Hosting domain (`internyra--internyra-385d6.asia-southeast1.hosted.app` or your custom domain) so Google Sign-In popups succeed.
-3. **API Key Restrictions:** Restrict `NEXT_PUBLIC_FIREBASE_API_KEY` in Google Cloud Console to your authorized site domains and Identity Toolkit / Firebase APIs.
-4. **Deploy Security Rules & Indexes:**
-   ```bash
-   firebase deploy --only firestore --project <your-project-id>
-   ```
-   Ensure `firestore.indexes.json` includes `COLLECTION_GROUP` `ASCENDING` field overrides on `inspections.status` and `inspections.id`, plus `COLLECTION_GROUP` `DESCENDING` on `inspections.createdAt`.
-5. **Provision Single Administrator Account:** Sign up with a verified non-anonymous email in the app, authenticate `gcloud auth application-default login`, then run:
-   ```bash
-   ADMIN_EMAIL=you@example.com FIREBASE_PROJECT_ID=<your-project-id> npm run admin:claim
-   ```
-   Place the printed UID into `ADMIN_UID` in `apphosting.yaml` (never store passwords in code).
-6. **Secret Manager Setup:** Store all 4 private secrets in Google Secret Manager without putting values in command history:
-   ```bash
-   firebase apphosting:secrets:set internyra-gemini-api-key
-   firebase apphosting:secrets:set internyra-openai-api-key
-   firebase apphosting:secrets:set internyra-upstash-rest-url
-   firebase apphosting:secrets:set internyra-upstash-rest-token
-   ```
-   Grant runtime service-account access with `firebase apphosting:secrets:grantaccess ... --backend internyra`.
-
----
-
-## AI Provider Configuration
-
-- **Primary Provider (`gemini-3.8-flash`):** Handles Stage C Google Search grounding (`tools: [{ googleSearch: {} }]`) and Stage E structured synthesis (`responseMimeType: "application/json"` with `responseJsonSchema`).
-- **Fallback Provider (`gpt-6-luna`):** Invoked via OpenAI Responses API (`tools: [{ type: "web_search" }]`) **at most once** when Gemini experiences an eligible provider failure (`transient`, `quota`, `auth`, `config`) or returns `no_usable_sources`. Never falls back on invalid client input or unrecoverable policy/validation rejection.
-- **Cost Consideration & Budget Protection:** Live web search grounding (`googleSearch` / `web_search`) invokes external search calls that carry per-query billing beyond provider free tiers (Gemini 3+ offers a monthly free search quota before per-query fees; OpenAI bills per `web_search` tool call plus content tokens). To avoid surprise bills, Internyra enforces `AI_SEARCH_DAILY_LIMIT=100`, `AI_SEARCH_MONTHLY_LIMIT=2000`, `AI_SEARCH_MAX_QUERIES=6`, `AI_SEARCH_MAX_FETCH_PAGES=4`, and Upstash Redis multi-layer caching. If budgets are hit or `AI_INSPECTIONS_ENABLED=false`, AI search halts gracefully without crashing submissions.
-
----
-
-## Testing
-
-| Command | Scope | Latest Verified Result |
-|---|---|---|
-| `npm run typecheck` | TypeScript strict type checking (`tsc --noEmit`) | **PASS** (0 errors) |
-| `npm run lint` | ESLint (`eslint-config-next` 16.4.6) | **PASS** (0 errors) |
-| `npm test` | Vitest unit, security, cache, research v3 & route tests (`tests/unit/`) | **PASS** — `12/12` files, `222/222` tests |
-| `npm run test:rules` | Firestore Security Rules isolation & write-denial tests (`Firebase Emulator`) | **PASS** — `12/12` rules tests |
-| `npm run test:e2e` | Playwright browser suite (`Auth + Firestore Emulators`, axe-core a11y, security, PWA) | **PASS** — `127` passed, `65` skipped, `0` failed |
-| `npm run build` | Production Next.js Turbopack build (`21/21` routes) | **PASS** (also verified via Cloud Build `2e21b89`) |
-| `npm run smoke:redis` | Opt-in live Upstash Redis `PING`, TTL, and `SET NX` lock check | **PASS** |
-| `npm run smoke:ai` | Opt-in live Gemini & OpenAI minimal health check | **PASS** |
-
-> **Emulator & Viewport Note:** The 65 skipped E2E tests reflect project/viewport conditionals in Playwright specs (desktop-only vs. mobile-only layout tests across `Pixel 7` and `Desktop Chrome`, plus emulator service-worker conditions). Emulator E2E runs verify browser behavior locally against emulated Auth/Firestore rather than every physical hardware model.
-
----
-
-## Deployment
-
-Internyra deploys **exclusively to Firebase App Hosting** (managed Cloud Run runtime in `asia-southeast1`; **no Vercel is used**):
-
-- **Firebase Project:** `internyra-385d6`
-- **Backend ID:** `internyra`
-- **Region:** `asia-southeast1`
-
-### Commands
-
-```bash
-# Deploy Firestore security rules and collection-group indexes
-firebase deploy --only firestore --project internyra-385d6
-
-# Deploy Next.js app & runtime config (apphosting.yaml; .env* excluded by firebase.json ignore)
-firebase deploy --only apphosting --project internyra-385d6
-```
-
-- Local `.env.local` files are **never uploaded** (`firebase.json` `ignore` list blocks `.env*`). All production keys live in Google Secret Manager and are bound in [apphosting.yaml](apphosting.yaml).
-- **CI/CD Status:** Native GitHub App Hosting auto-rollouts (`codeRepository` binding) remain optional and unlinked until connected once in Firebase Console (`App Hosting → internyra → Settings → Deployment → Connect to GitHub`); current deployments roll out from clean source archives via Firebase App Hosting / Cloud Build (`build-2026-12-01-2e21b89`).
-
----
-
-## API Documentation
-
-All API routes return `Cache-Control: no-store`, `X-Request-Id`, and structured `{ error: { code, message, requestId } }` JSON on error. Cross-origin mutating requests are rejected (`403 CROSS_ORIGIN`).
-
-| Group | Method & Path | Auth Required | Purpose & Behavior | Error Codes |
-|---|---|---|---|---|
-| **Health** | `GET /api/status` | Public | Dynamic per-request flag `{ aiEnabled }` | `200` |
-| **Inspections** | `POST /api/inspections` | Firebase ID token (`allowAnonymous: true`) | Validates URL/text input; saves `pending_auth` (anon) or `queued` (student). No AI runs here. | `401`, `403`, `422`, `429`, `503` |
-| **Inspections** | `GET /api/inspections` | Firebase ID token (`allowAnonymous: true`) | Cursor-paginated inspections owned by verified `uid` (`limit` 1–50). | `401`, `429`, `503` |
-| **Auth Claim** | `POST /api/inspections/claim` | Signed-in non-anon ID token (`checkRevoked: true`) | Upgrades/transfers `pending_auth` record (`X-Anonymous-Token` verified when claiming across UIDs). | `401`, `403`, `404`, `422`, `429`, `503` |
-| **Reports** | `GET /api/inspections/[id]` | Firebase ID token (`allowAnonymous: true`) | Returns owner-scoped full inspection & report (strips server `leaseExpiresAt`). | `401`, `404`, `429`, `503` |
-| **Reports** | `DELETE /api/inspections/[id]` | Firebase ID token (`allowAnonymous: true`) | Permanently deletes inspection record and `inspectionJobs` pointer for owner. | `401`, `403`, `404`, `429`, `503` |
-| **Research** | `POST /api/inspections/[id]/run` | Signed-in non-anon ID token (`checkRevoked: true`) | Acquires atomic lease, checks Redis caches, executes local checks + Stages A–F (`refresh?: boolean`), persists report. | `401`, `403`, `404`, `409` (`ALREADY_RUNNING`, `NOT_RUNNABLE`), `429`, `503` (`AI_DISABLED`) |
-| **Account** | `DELETE /api/user/account` | Firebase ID token (`checkRevoked: true`) | Deletes caller's Firestore profile, all inspections/jobs, and Auth account. | `401`, `429`, `503` |
-| **Admin** | `GET /api/admin/data` | Verified Admin (`admin: true` claim + `uid === ADMIN_UID`) | `?view=overview\|users\|inspections\|usage`. Overview reports resilient partial counts + Redis/AI status. Audited. | `403`, `422`, `429`, `503` |
-| **Admin** | `GET /api/admin/inspections/[id]` | Verified Admin | Full sanitized `InspectionRecord` + execution telemetry (`submission.text` stripped). Audited. | `403`, `404`, `429`, `503` |
-| **Admin** | `POST /api/admin/smoke` | Verified Admin | Runs live Gemini, OpenAI, Redis & env-presence smoke diagnostics inside Cloud Run. Audited. | `403`, `429` |
-
----
-
-## Security and Privacy
-
-Implemented protections verified in source code:
-- **Server-Verified Authentication & Admin Gate:** Clients never choose `ownerUid`, `status`, or admin roles; ID tokens are checked against revocation (`checkRevoked: true`). Admin access demands both `admin === true` custom claim and `uid === ADMIN_UID`.
-- **Deny-by-Default Firestore Rules ([firestore.rules](firestore.rules)):** Zero client writes anywhere; students can read only `users/{uid}/**`; `inspectionJobs`, `usageEvents`, and `adminAuditLogs` allow zero direct client access.
-- **SSRF & URL Retrieval Protection ([fetch-guard.ts](src/lib/security/fetch-guard.ts)):** HTTP/HTTPS only, ports `80`/`443` only, private/loopback/link-local/metadata IP blocking, connection-time DNS pinning (`guardedLookup`), loop detection, capped redirects (`<= 3` default / `<= 5` explicit), 1 MB response cap, 8s timeout, sensitive URL param redaction, and RFC-9309 `Allow`/`Disallow` `robots.txt` compliance.
-- **Prompt Injection Defense ([prompts.ts](src/lib/research/prompts.ts)):** Untrusted pages and pasted messages are fenced in randomized per-request delimiters (`fence()`), with heuristic detection (`detectPromptInjection`) forcing `needs_caution` and logging a high risk indicator.
-- **Data Minimization:** Raw pasted message `submission.text` is discarded from Firestore once analysis completes (leaving only length and truncated SHA-256 hash) and is never exposed in `/api/admin/data` or `/api/admin/inspections/[id]`. Abandoned anonymous `pending_auth` records are cleaned up opportunistically after 24 hours.
-
-### Responsible Use & Investigation Disclaimer
-
-Users must **never submit** passwords, OTPs, bank credentials, payment card numbers, government identity numbers, or unrelated private personal information.
-
-> *Internyra provides AI-assisted investigative findings based on available evidence. Reports are not legal advice, a guarantee of legitimacy, or a definitive determination of fraud.*
-
----
-
-## PWA and Mobile
-
-Implemented in [manifest.json](public/manifest.json), [sw.js](public/sw.js), and [InstallCard.tsx](src/components/pwa/InstallCard.tsx):
-- **Installability & Standalone App:** Configured with `display: "standalone"`, `start_url: "/app"`, and maskable/standard icons (`/brand/icon-192.png`, `/brand/icon-512.png`, `/brand/icon-maskable-512.png`).
-- **Safe Static-Asset Service Worker (`internyra-static-v3`):** Caches only `/_next/static/`, `/brand/`, `/images/`, and `/offline.html`. **Never caches HTML shells, API JSON responses, or private reports offline**—on logout, the client posts `CLEAR_CACHES` to purge all service-worker caches.
-- **Responsive Navigation:** Desktop uses a structured workspace sidebar; mobile viewports (`< 768px`) present an app-style bottom bar for Dashboard, Verify, and Settings. Responsive behavior is tested across mobile and desktop viewports in Playwright (`tests/e2e/pwa-mobile.spec.ts`), while physical-device installation prompts depend on browser support (`InstallCard` guides browsers without `beforeinstallprompt`).
-
----
-
-## Administration
-
-Verified administrators access `/app/admin` (guarded by `requireAdminAuth` and client claim checks) to monitor:
-- **Operations Overview:** Registered student count, total/status inspection counts, partial unavailability indicators (never fake zeroes), Upstash Redis reachability, AI kill-switch status, and provider event totals.
-- **Students & Inspections Tables:** Paginated, searchable lists with company/target extraction and status/finding badges.
-- **Full Admin Report & Telemetry View (`/app/admin/reports/[id]`):** Displays Student Owner UID, Correlation ID, stage execution timeline, latency (`researchMs`), cache hit/age, fallback reason, rejected unverified fact count, sanitized error stage/code, and the complete investigation report panels.
-- **System Health & Usage Audit:** Live smoke diagnostics (`POST /api/admin/smoke`) and audited usage logs (`adminAuditLogs`).
-
-> *Missing Admin Screenshots Note:* To avoid fabricating mock admin data or charts, static Admin Overview and Admin Full-Report screenshots are omitted here until captured by the signed-in project administrator in production (`docs/assets/screenshots/admin-overview.png`, `docs/assets/screenshots/admin-report.png`).
-
----
-
-## Live Application Walkthrough
-
-**Live URL:** **[`https://internyra--internyra-385d6.asia-southeast1.hosted.app`](https://internyra--internyra-385d6.asia-southeast1.hosted.app)**
-
-### Guided Walkthrough
-1. Open the live site and optionally paste an internship URL or recruiter message in the hero bar.
-2. Create a student account via Email/Password or Google Sign-In (`AuthDialog`).
-3. Wait for the bounded investigation pipeline (Stages A–F) to run, or submit another link from `/app/verify`.
-4. Explore the **Executive Summary**, **Company / Opportunity / Recruiter Cards**, **Redirect Trace**, **Categorized Findings Tabs**, **Tiered Sources Reviewed**, and **Expandable Coverage & Limitations**.
-5. Re-open saved reports from `/app` anytime, export JSON, print, or run a fresh uncached search.
-
----
-
-## Known Limitations
-
-- **Bounded Public Scope:** Searches are capped at up to 6 planned queries, 8 retained citations, and 4 hydrated public pages per run to maintain speed and cost predictability.
-- **Login Walls & Bot Controls:** Pages behind sign-in walls (such as LinkedIn job details or private portals), CAPTCHAs, or sites with restrictive `robots.txt` / firewall blocks cannot be hydrated automatically (`robots_disallowed` / `http_error` reported openly).
-- **Anecdotal Discussions:** Community threads on Reddit, Quora, or review forums (`Tier 3`) are clearly labeled as anecdotal rather than verified corporate facts.
-- **Absence Is Not Proof:** Failing to find fraud complaints or finding an active domain does not guarantee legitimacy.
-- **Synchronous Run Latency & Quotas:** Uncached live investigations with multi-page hydration typically take ~30–90 seconds (`maxDuration = 240`), whereas repeated queries hit Redis in milliseconds. Live search is subject to daily/monthly budget caps (`100/day`, `2000/month`) and upstream API quotas.
-- **Manual App Hosting Deploy Trigger:** Automatic push-to-deploy requires linking the repository once via Firebase Console OAuth.
-
----
-
-## Contribution
-
-Contributions aligned with Internyra's evidence-integrity and security standards are welcome:
-1. Fork the repository and create a feature branch from `main`.
-2. Make focused, well-tested changes without committing `.env*`, credentials, or private keys.
-3. Verify locally before opening a pull request:
-   ```bash
-   npm run typecheck && npm run lint && npm test
-   ```
-4. Include emulator tests (`npm run test:rules`, `npm run test:e2e`) when modifying Firestore rules, auth flows, or UI routes.
-
-### License Status
-No `LICENSE` file is currently present in the repository. Reuse, distribution, and external contribution terms are therefore not yet specified; an explicit open-source or academic licence should be added before inviting broad third-party distribution.
-
----
-
-## Author and Acknowledgement
-
-- **Project:** Internyra
-- **Lead Developer:** Abhishek Swami ([`Abhishekkswamii/Internyra`](https://github.com/AbhishekkSwamii/Internyra)) — see Git history for contributor commits (`Kris54430`, `Sakshi Kumari`, `Satish kumar`).
-
-> *Built to help students investigate internship opportunities before sharing information, paying fees, or committing to an offer.*
+- **Bounded Research Scope:** Each uncached run plans up to 6 searches, retains up to 8 citations, and hydrates up to 4 public pages (typically 30–90s uncached; cached matches return immediately via L3 cache). Login-walled portals (e.g., private ATS/LinkedIn pages) are reported honestly as unavailable.
+- **License:** No `LICENSE` file is currently present in the repository.
+- **Lead Developer:** Abhishek Swami ([`AbhishekkSwamii/Internyra`](https://github.com/AbhishekkSwamii/Internyra)) — contributor commits in Git history (`Kris54430`, `Sakshi Kumari`, `Satish kumar`).
