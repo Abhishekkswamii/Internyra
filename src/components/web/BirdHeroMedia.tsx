@@ -70,9 +70,10 @@ export function BirdHeroMedia({
     let timer: ReturnType<typeof setTimeout>;
     const handleEnded = () => {
       timer = setTimeout(() => {
+        // 2s pause on the final frame before replaying
         vid.currentTime = 0;
         void vid.play().catch(() => {});
-      }, 4000);
+      }, 2000);
     };
     vid.addEventListener("ended", handleEnded);
     return () => {
