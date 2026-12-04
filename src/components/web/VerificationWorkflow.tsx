@@ -5,6 +5,7 @@ import Image from "next/image";
 import { ArrowRight, ExternalLink, FileText, Globe, Link2, MessageSquare, Search, Shield } from "lucide-react";
 import Link from "next/link";
 import { Reveal } from "./Reveal";
+import { FluidText } from "./FluidText";
 import { InternyraMark } from "@/components/brand/InternyraMark";
 
 /* ------------------------------------------------------------------ */
@@ -376,10 +377,10 @@ function DesktopWorkflow() {
                         "border-[var(--border-medium)] bg-[var(--canvas)]"
                       }`} style={{ top: i === 0 ? "88px" : "0" }} />
 
-                      <div className={`transition-all duration-500 ${isActive ? "opacity-100" : "opacity-50"}`}>
+                      <div className={`transition-all duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] ${isActive ? "translate-x-1" : "translate-x-0"}`}>
                         <div className="flex items-center gap-3 mb-2">
-                          <Icon className={`w-4 h-4 transition-colors duration-300 ${isActive ? "text-[var(--brand-ink)]" : "text-[var(--ink-muted)]"}`} />
-                          <span className="text-[11px] font-medium tracking-[0.14em] uppercase text-[var(--ink-muted)] tabular-nums">
+                          <Icon className={`w-4 h-4 transition-colors duration-300 ${isActive ? "text-[var(--brand-ink)]" : "text-[var(--ink-secondary)]"}`} />
+                          <span className={`text-[11px] font-medium tracking-[0.14em] uppercase tabular-nums transition-colors duration-300 ${isActive ? "text-[var(--brand-ink)]" : "text-[var(--ink-secondary)]"}`}>
                             Stage {stage.num} — {stage.label}
                           </span>
                         </div>
@@ -465,20 +466,60 @@ export function VerificationWorkflow() {
       id="workflow"
       className="scroll-mt-28 relative bg-[var(--canvas)]"
     >
-      {/* Section header */}
-      <div className="editorial-width pt-[clamp(80px,10vw,140px)] pb-10 lg:pb-14">
-        <Reveal variant="float-in" className="max-w-2xl">
-          <p className="eyebrow flex items-center gap-2">
-            <InternyraMark size={14} state="static" className="text-[var(--brand-ink)]" />
-            <span>Investigation pipeline</span>
-          </p>
-          <h2 className="display mt-4 text-[clamp(2rem,4vw,3.25rem)] text-balance text-[var(--ink-primary)]">
-            Five stages from submission to evidence brief.
-          </h2>
-          <p className="mt-4 text-[15px] sm:text-base text-[var(--ink-secondary)] leading-relaxed max-w-lg">
-            No synthetic trust scores. Each stage produces specific, source-backed evidence that you can verify independently.
-          </p>
-        </Reveal>
+      {/* Section header — expansive horizontal layout + liquid water-flow typography */}
+      <div className="editorial-width pt-[clamp(72px,9vw,120px)] pb-10 lg:pb-12">
+        <div className="grid gap-6 lg:grid-cols-12 lg:items-end pb-8 border-b border-[var(--border-light)]">
+          <div className="lg:col-span-8">
+            <Reveal variant="blur-in">
+              <p className="eyebrow flex items-center gap-2">
+                <InternyraMark size={14} state="static" className="text-[var(--brand-ink)]" />
+                <span>Investigation pipeline</span>
+              </p>
+            </Reveal>
+            <FluidText
+              as="h2"
+              baseDelay={40}
+              wordStepMs={48}
+              className="display mt-4 text-[clamp(2rem,3.6vw,3.15rem)] !leading-[1.06] text-[var(--ink-primary)] lg:max-w-[26ch]"
+              segments={[
+                { text: "Five stages from submission" },
+                { text: "to evidence brief.", accent: true, sheen: true },
+              ]}
+            />
+          </div>
+          <Reveal variant="blur-in" delay={180} className="lg:col-span-4 lg:pb-1">
+            <p className="text-[15px] leading-relaxed text-[var(--ink-secondary)]">
+              No synthetic trust scores. Each stage produces specific, source-backed evidence that you can verify independently.
+            </p>
+          </Reveal>
+        </div>
+
+        {/* Horizontal 5-stage liquid stream ribbon */}
+        <div className="mt-6 hidden lg:grid grid-cols-5 gap-3">
+          {STAGES.map((stage, idx) => (
+            <Reveal
+              key={stage.num}
+              variant="blur-in"
+              delay={70 + idx * 65}
+              className="group relative rounded-xl border border-[var(--border-light)] bg-[var(--surface-1)]/75 backdrop-blur-md px-4 py-3 transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] hover:-translate-y-0.5 hover:border-[var(--brand-primary)]/40"
+            >
+              <div className="flex items-center gap-2.5">
+                <span className="text-[11px] font-semibold tracking-[0.12em] uppercase text-[var(--brand-ink)] tabular-nums shrink-0">
+                  {stage.num}
+                </span>
+                <span className="relative h-px flex-1 overflow-hidden bg-[var(--border-light)]">
+                  <span
+                    className="water-stream-bar absolute inset-y-0 left-0 w-1/2"
+                    style={{ animationDelay: `${idx * 450}ms` }}
+                  />
+                </span>
+              </div>
+              <p className="mt-1.5 text-xs font-medium text-[var(--ink-primary)] truncate">
+                {stage.label}
+              </p>
+            </Reveal>
+          ))}
+        </div>
       </div>
 
       <DesktopWorkflow />
