@@ -9,8 +9,10 @@ import { MIN_TEXT_LENGTH } from "@/lib/engine/request";
 import { saveDraft, type SubmissionDraft } from "@/lib/persistence/browser";
 import type { VerificationRequest } from "@/types/verification";
 import { BirdHeroMedia } from "@/components/web/BirdHeroMedia";
+import { Reveal } from "@/components/web/Reveal";
 
 import { HERO_BIRD_MEDIA } from "@/lib/media";
+import { FluidText } from "@/components/web/FluidText";
 
 interface HeroProps {
   onSubmit: (request: VerificationRequest) => void;
@@ -88,15 +90,15 @@ export function Hero({ onSubmit, isRunning, initialDraft }: HeroProps) {
       onMouseMove={handleMouseMove}
       className="spotlight-container relative overflow-hidden bg-[var(--canvas)] pt-32 pb-14 sm:pt-36 sm:pb-20 lg:min-h-[720px] xl:min-h-[800px] lg:pt-40 lg:pb-24 flex flex-col justify-center"
     >
-      {/* Radial glow orb — warm accent behind hero content */}
+      {/* Radial glow orb — flowing ambient water-light behind hero content */}
       <div
-        className="pointer-events-none absolute top-1/4 left-1/3 -translate-x-1/2 w-[800px] h-[800px] rounded-full opacity-40 dark:opacity-25 -z-0"
-        style={{ background: "radial-gradient(circle at center, rgba(43, 96, 144, 0.07), transparent 65%)", filter: "blur(60px)" }}
+        className="water-orb pointer-events-none absolute top-1/4 left-1/3 w-[800px] h-[800px] rounded-full opacity-40 dark:opacity-25 -z-0"
+        style={{ background: "radial-gradient(circle at center, rgba(43, 96, 144, 0.08), transparent 65%)", filter: "blur(60px)" }}
         aria-hidden="true"
       />
 
       {/* Full-bleed wildlife film canvas */}
-      <div className="hero-stage pointer-events-none select-none order-2 lg:order-none mx-4 sm:mx-6 mt-10 lg:mx-0 lg:mt-0 relative aspect-[3/4] sm:aspect-[16/10] max-h-[460px] rounded-3xl overflow-hidden lg:aspect-auto lg:max-h-none lg:rounded-none lg:absolute lg:inset-0 lg:z-0">
+      <Reveal variant="reveal-scale" className="pointer-events-none select-none order-2 lg:order-none mx-4 sm:mx-6 mt-10 lg:mx-0 lg:mt-0 relative aspect-[3/4] sm:aspect-[16/10] max-h-[460px] rounded-3xl overflow-hidden lg:aspect-auto lg:max-h-none lg:rounded-none lg:absolute lg:inset-0 lg:z-0">
         <BirdHeroMedia
           media={HERO_BIRD_MEDIA}
           fullBleed
@@ -126,37 +128,34 @@ export function Hero({ onSubmit, isRunning, initialDraft }: HeroProps) {
               "linear-gradient(100deg, rgba(20,21,24,0.96) 0%, rgba(20,21,24,0.82) 40%, rgba(20,21,24,0.32) 70%, rgba(20,21,24,0.18) 100%), linear-gradient(180deg, rgba(20,21,24,0.52) 0%, transparent 24%, transparent 72%, rgba(20,21,24,0.96) 100%)",
           }}
         />
-      </div>
+      </Reveal>
 
-      {/* Hero Content */}
-      <div className="relative z-10 order-1 lg:order-none editorial-width">
-        <div className="max-w-xl lg:max-w-[600px]">
-          <div className="hero-rise mb-8">
+      {/* Hero Content — anchored slightly left for balanced editorial breath beside the bird */}
+      <div className="relative z-10 order-1 lg:order-none mx-auto w-full max-w-[1520px] px-5 sm:px-8 lg:pl-10 lg:pr-12 xl:pl-14">
+        <div className="max-w-xl lg:max-w-[550px]">
+          <Reveal variant="blur-in" className="mb-8">
             <span className="eyebrow text-[var(--ink-muted)]">Evidence-based verification</span>
-          </div>
+          </Reveal>
 
-          <h1 className="display hero-rise text-[clamp(3rem,7vw,6rem)] text-balance text-[var(--ink-primary)]" style={{ lineHeight: 0.94 }}>
-            Look closer{" "}
-            <span className="serif font-normal text-[var(--brand-ink)]">
-              before
-            </span>{" "}
-            you leap.
-          </h1>
+          <FluidText
+            as="h1"
+            baseDelay={60}
+            wordStepMs={52}
+            className="display text-[clamp(3rem,6.6vw,5.65rem)] text-balance text-[var(--ink-primary)]"
+            style={{ lineHeight: 0.95 }}
+            segments={[
+              { text: "Look closer" },
+              { text: "before", italic: true, accent: true, sheen: true },
+              { text: "you leap." },
+            ]}
+          />
 
-          <p
-            className="hero-rise mt-8 max-w-md text-[15px] sm:text-[1.05rem] leading-[1.7] text-[var(--ink-secondary)]"
-            style={{ ["--d" as string]: "90ms" }}
-          >
+          <Reveal variant="float-in" delay={100} as="p" className="mt-7 max-w-md text-[15px] sm:text-[1.05rem] leading-[1.7] text-[var(--ink-secondary)]">
             Investigate the company, the offer, and the claims — before you apply, pay, or share personal information.
-          </p>
+          </Reveal>
 
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (!isRunning) submit(inputValue, activeTab);
-            }}
-            className="mt-10 max-w-[520px]"
-            noValidate
+          <Reveal variant="float-in" delay={200} as="form" className="mt-9 max-w-[510px]"
+            {...{ onSubmit: (e: React.FormEvent) => { e.preventDefault(); if (!isRunning) submit(inputValue, activeTab); }, noValidate: true }}
           >
             <div className="flex items-center gap-2 rounded-full glass-capsule p-1.5 pl-5 transition-all focus-within:ring-2 focus-within:ring-[var(--brand-primary)]/40">
               <input
@@ -194,9 +193,9 @@ export function Hero({ onSubmit, isRunning, initialDraft }: HeroProps) {
                 {errorMessage}
               </p>
             )}
-          </form>
+          </Reveal>
 
-          <div className="mt-4 flex flex-wrap items-center gap-4 max-w-[520px]">
+          <Reveal variant="blur-in" delay={280} className="mt-4 flex flex-wrap items-center gap-4 max-w-[510px]">
             <div className="flex rounded-full bg-[var(--surface-0)]/72 dark:bg-[var(--surface-0)]/30 border border-[var(--border-light)] backdrop-blur-md p-0.5">
               {modeButton("link", "Link")}
               {modeButton("message", "Message")}
@@ -208,7 +207,7 @@ export function Hero({ onSubmit, isRunning, initialDraft }: HeroProps) {
               <span>How it works</span>
               <ArrowDownRight className="h-3.5 w-3.5" aria-hidden="true" />
             </Link>
-          </div>
+          </Reveal>
         </div>
       </div>
     </section>
