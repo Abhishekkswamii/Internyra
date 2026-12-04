@@ -1,5 +1,6 @@
 import "server-only";
 import { getServerConfig } from "@/lib/config/env";
+import { logEvent } from "@/lib/server/http";
 import {
   resolveSafeRedirectUrl,
   safeFetchUrl,
@@ -245,6 +246,7 @@ export async function runResearch(input: ResearchInput, deps: Deps): Promise<Res
         } catch (err) {
           if (err instanceof ProviderError) {
             lastSearchErr = err;
+            logEvent("research.provider_error", { provider: err.provider, kind: err.kind, status: err.status ?? "unknown", stage: "web_search" });
             if (err.fallbackEligible && i + 1 < deps.providers.length) {
               fallbackOccurred = true;
               fallbackReason = `${p.id}:search_${err.kind}`;
@@ -467,17 +469,23 @@ export async function runResearch(input: ResearchInput, deps: Deps): Promise<Res
       if (err instanceof ResearchError) throw err; // validation failure: no fallback
       if (err instanceof ProviderError) {
         lastError = err;
+        logEvent("research.provider_error", { provider: err.provider, kind: err.kind, status: err.status ?? "unknown", stage: "synthesis" });
         if (err.fallbackEligible && i + 1 < orderedProviders.length) {
           fallbackOccurred = true;
           fallbackReason = fallbackReason ?? `${p.id}:${err.kind}`;
           continue;
         }
         if (!err.fallbackEligible) throw new ResearchError("BAD_REQUEST", "The research request was rejected.", false, "synthesis");
+      } else {
+        logEvent("research.provider_error", { provider: p.id, kind: "unclassified", name: err instanceof Error ? err.name : typeof err, stage: "synthesis" });
       }
       throw new ResearchError("PROVIDER_FAILED", "The research provider failed.", true, "synthesis");
     }
   }
 
+  if (lastError) {
+    logEvent("research.provider_exhausted", { provider: lastError.provider, kind: lastError.kind, status: lastError.status ?? "unknown" });
+  }
   throw new ResearchError(
     "PROVIDER_FAILED",
     lastError ? "The research providers are temporarily unavailable." : "The research provider failed.",
