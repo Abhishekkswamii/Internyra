@@ -1,6 +1,7 @@
 import React from "react";
 import { Plus } from "lucide-react";
 import { Reveal } from "./Reveal";
+import { FluidText } from "./FluidText";
 
 const FAQS = [
   {
@@ -27,27 +28,41 @@ export function FaqSection() {
       id="faq"
       className="scroll-mt-28 bg-[var(--canvas)] section-pad-sm border-t border-[var(--border-subtle)]"
     >
-      <div className="editorial-width max-w-3xl">
-        <Reveal variant="float-in">
-          <h2 className="display text-[clamp(1.75rem,3vw,2.5rem)] text-[var(--ink-primary)]">
-            Questions
-          </h2>
-        </Reveal>
-
-        <div className="mt-8 divide-y divide-[var(--border-light)] border-y border-[var(--border-light)]">
-          {FAQS.map((f, i) => (
-            <Reveal key={f.q} variant="blur-in" delay={i * 40}>
-              <details className="group py-5 sm:py-6">
-                <summary className="flex cursor-pointer list-none items-center justify-between gap-6 text-base sm:text-lg font-semibold text-[var(--ink-primary)] [&::-webkit-details-marker]:hidden">
-                  {f.q}
-                  <Plus className="h-5 w-5 shrink-0 text-[var(--brand-ink)] transition-transform duration-300 group-open:rotate-45" />
-                </summary>
-                <p className="mt-3 text-sm sm:text-[15px] leading-relaxed text-[var(--ink-secondary)] max-w-xl">
-                  {f.a}
-                </p>
-              </details>
+      <div className="editorial-width">
+        <div className="grid gap-10 lg:grid-cols-12 lg:items-start">
+          <div className="lg:col-span-4 lg:sticky lg:top-28">
+            <Reveal variant="blur-in">
+              <p className="eyebrow text-[var(--ink-muted)]">Scope &amp; privacy</p>
             </Reveal>
-          ))}
+            <FluidText
+              as="h2"
+              baseDelay={40}
+              wordStepMs={50}
+              className="display mt-3 text-[clamp(1.85rem,3.2vw,2.75rem)] text-[var(--ink-primary)]"
+              segments={[{ text: "Questions" }]}
+            />
+            <Reveal variant="blur-in" delay={140}>
+              <p className="mt-3 text-sm leading-relaxed text-[var(--ink-secondary)] max-w-xs">
+                Honest inspection boundaries, source attribution, and automatic message purging.
+              </p>
+            </Reveal>
+          </div>
+
+          <div className="lg:col-span-8 divide-y divide-[var(--border-light)] border-y border-[var(--border-light)]">
+            {FAQS.map((f, i) => (
+              <Reveal key={f.q} variant="blur-in" delay={i * 65}>
+                <details className="group py-5 sm:py-6 transition-colors duration-300">
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-6 text-base sm:text-lg font-semibold text-[var(--ink-primary)] transition-colors duration-200 group-hover:text-[var(--brand-ink)] [&::-webkit-details-marker]:hidden">
+                    {f.q}
+                    <Plus className="h-5 w-5 shrink-0 text-[var(--brand-ink)] transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group-open:rotate-45" />
+                  </summary>
+                  <p className="mt-3 text-sm sm:text-[15px] leading-relaxed text-[var(--ink-secondary)] max-w-2xl">
+                    {f.a}
+                  </p>
+                </details>
+              </Reveal>
+            ))}
+          </div>
         </div>
       </div>
     </section>

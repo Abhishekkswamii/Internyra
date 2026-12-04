@@ -68,8 +68,8 @@ test.describe("Layout & accessibility regression", () => {
       return {
         heroAnimation: q(".hero-rise").animationName,
         stageAnimation: q(".hero-stage").animationName,
-        revealOpacity: q("#examines .mask-reveal").opacity,
-        revealClip: q("#examines .mask-reveal").clipPath,
+        revealOpacity: q("#workflow .mask-reveal").opacity,
+        revealClip: q("#workflow .mask-reveal").clipPath,
       };
     });
     expect(styles.heroAnimation).toBe("none");

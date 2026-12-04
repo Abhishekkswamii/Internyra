@@ -2,6 +2,11 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  images: {
+    remotePatterns: [
+      { protocol: "https", hostname: "lh3.googleusercontent.com" },
+    ],
+  },
   // E2E builds into their own directory so a running `next dev` is never disturbed.
   distDir: process.env.NEXT_DIST_DIR || ".next",
   cacheComponents: true,

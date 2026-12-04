@@ -2,6 +2,7 @@
 
 import React from "react";
 import { Reveal } from "./Reveal";
+import { FluidText } from "./FluidText";
 
 const CATEGORIES = [
   {
@@ -35,30 +36,46 @@ export function ClaimSeparationBand() {
   return (
     <section className="bg-[#070F1A] section-pad-sm text-white overflow-hidden">
       <div className="editorial-width">
-        <Reveal variant="float-in">
-          <p className="text-xs font-medium tracking-[0.08em] uppercase text-[#8DBDD6]">
-            Evidence model
-          </p>
-          <h2 className="display mt-3 text-[clamp(1.75rem,3.5vw,2.75rem)] !text-[#F0F4F7] text-balance">
-            Five categories.{" "}
-            <span className="serif font-normal text-[#8DBDD6]">Never blended.</span>
-          </h2>
-          <p className="mt-3 max-w-lg text-sm sm:text-[15px] text-[#C0D0DC] leading-relaxed">
-            Every investigation classifies information under strict evidence rules so you can weigh facts separately from assertions.
-          </p>
-        </Reveal>
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
+          <div>
+            <Reveal variant="blur-in">
+              <p className="text-xs font-medium tracking-[0.08em] uppercase text-[#8DBDD6]">
+                Evidence model
+              </p>
+            </Reveal>
+            <FluidText
+              as="h2"
+              baseDelay={40}
+              wordStepMs={50}
+              className="display mt-3 text-[clamp(1.75rem,3.5vw,2.75rem)] !text-[#F0F4F7] text-balance"
+              segments={[
+                { text: "Five categories." },
+                { text: "Never blended.", italic: true, sheen: true, className: "text-[#8DBDD6]" },
+              ]}
+            />
+          </div>
+          <Reveal variant="blur-in" delay={160}>
+            <p className="max-w-md text-sm sm:text-[15px] text-[#C0D0DC] leading-relaxed">
+              Every investigation classifies information under strict evidence rules so you can weigh facts separately from assertions.
+            </p>
+          </Reveal>
+        </div>
       </div>
 
       {/* Horizontal category strip — scrollable on mobile, row on desktop */}
-      <div className="mt-10 overflow-x-auto scrollbar-none">
+      <div
+        tabIndex={0}
+        aria-label="Evidence classification categories"
+        className="mt-10 overflow-x-auto scrollbar-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8DBDD6]"
+      >
         <div className="editorial-width">
           <div className="flex gap-4 lg:gap-0 lg:grid lg:grid-cols-5 min-w-max lg:min-w-0">
             {CATEGORIES.map((cat, idx) => (
               <Reveal
                 key={cat.label}
                 variant="blur-in"
-                delay={idx * 60}
-                className={`flex-shrink-0 w-[260px] lg:w-auto px-5 py-6 ${
+                delay={idx * 85}
+                className={`group flex-shrink-0 w-[260px] lg:w-auto px-5 py-6 transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] hover:bg-white/[0.03] ${
                   idx > 0 ? "lg:border-l lg:border-white/10" : ""
                 }`}
               >

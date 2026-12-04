@@ -3,6 +3,7 @@
 import React from "react";
 import { ArrowUpRight } from "lucide-react";
 import { Reveal } from "./Reveal";
+import { FluidText } from "./FluidText";
 import { IMAGES } from "@/lib/media";
 
 function goToChecker(e: React.MouseEvent) {
@@ -42,10 +43,16 @@ export function FinalCta() {
         className="relative z-10 editorial-width flex flex-col lg:flex-row lg:items-end justify-between gap-12"
       >
         <div className="max-w-xl">
-          <h2 className="display text-[clamp(2.25rem,5vw,4rem)] !text-[#F0F4F7] !leading-[0.98]">
-            Before you pay, sign, or share an ID —{" "}
-            <span className="serif font-normal text-[#8DBDD6]">look closer.</span>
-          </h2>
+          <FluidText
+            as="h2"
+            baseDelay={40}
+            wordStepMs={45}
+            className="display text-[clamp(2.25rem,5vw,4rem)] !text-[#F0F4F7] !leading-[0.98]"
+            segments={[
+              { text: "Before you pay, sign, or share an ID —" },
+              { text: "look closer.", italic: true, sheen: true, className: "text-[#8DBDD6]" },
+            ]}
+          />
           <p className="mt-5 max-w-md text-[15px] sm:text-base text-[#C0D0DC] leading-relaxed">
             Submit an internship link or recruiter message and read what public records actually corroborate.
           </p>

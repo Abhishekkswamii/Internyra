@@ -170,7 +170,7 @@ export function Navbar({ onOpenLogin, onOpenSignup }: NavbarProps = {}) {
         ref={capsuleRef}
         onPointerMove={handlePointerMove}
         onPointerLeave={handlePointerLeave}
-        className={`relative glass-capsule rounded-full flex items-center justify-between gap-3 transition-[height,padding,background,box-shadow] duration-300 ${
+        className={`nav-float-in relative glass-capsule rounded-full flex items-center justify-between gap-3 transition-[height,padding,background,box-shadow] duration-300 ${
           scrolled
             ? "glass-capsule-scrolled h-[60px] px-4 sm:px-5"
             : "h-[60px] md:h-[68px] px-4 sm:px-6"

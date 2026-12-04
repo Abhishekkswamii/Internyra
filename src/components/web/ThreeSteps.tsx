@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { InternyraMark } from "@/components/brand/InternyraMark";
+import { FluidText } from "@/components/web/FluidText";
 
 const STEPS = [
   {
@@ -62,11 +63,17 @@ export function ThreeSteps() {
               <p className="text-xs font-medium tracking-[0.08em] uppercase text-[var(--brand-ink)]">
                 How it works
               </p>
-              <h2 className="display mt-4 text-[clamp(2rem,3.5vw,3rem)] text-[var(--ink-primary)]">
-                Three steps to{" "}
-                <span className="serif font-normal text-[var(--brand-ink)]">one</span>{" "}
-                evidence brief.
-              </h2>
+              <FluidText
+                as="h2"
+                baseDelay={40}
+                wordStepMs={50}
+                className="display mt-4 text-[clamp(2rem,3.5vw,3rem)] text-[var(--ink-primary)]"
+                segments={[
+                  { text: "Three steps to" },
+                  { text: "one", italic: true, accent: true, sheen: true },
+                  { text: "evidence brief." },
+                ]}
+              />
             </div>
 
             <div className="col-span-7">
@@ -88,8 +95,7 @@ export function ThreeSteps() {
                     return (
                       <li
                         key={s.n}
-                        className="transition-opacity duration-500"
-                        style={{ opacity: isActive ? 1 : 0.35 }}
+                        className={`transition-all duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] ${isActive ? "translate-x-2" : "translate-x-0"}`}
                         aria-current={isActive ? "step" : undefined}
                       >
                         <div className="flex items-center gap-3 mb-2">
@@ -98,14 +104,14 @@ export function ThreeSteps() {
                             state={isActive ? "scanning" : "static"}
                             className={isActive ? "text-[var(--brand-ink)]" : "text-[var(--ink-muted)]"}
                           />
-                          <span className="text-xs font-medium text-[var(--ink-muted)] tabular-nums">
+                          <span className={`text-xs font-medium tabular-nums transition-colors duration-300 ${isActive ? "text-[var(--brand-ink)]" : "text-[var(--ink-muted)]"}`}>
                             Step {s.n}
                           </span>
                         </div>
-                        <h3 className="display-alt text-2xl xl:text-3xl text-[var(--ink-primary)]">
+                        <h3 className={`display-alt text-2xl xl:text-3xl transition-colors duration-300 ${isActive ? "text-[var(--ink-primary)]" : "text-[var(--ink-secondary)]"}`}>
                           {s.title}
                         </h3>
-                        <p className="mt-2 text-[15px] text-[var(--ink-secondary)] leading-relaxed max-w-md">
+                        <p className={`mt-2 text-[15px] leading-relaxed max-w-md transition-colors duration-300 ${isActive ? "text-[var(--ink-secondary)]" : "text-[var(--ink-muted)]"}`}>
                           {s.body}
                         </p>
                       </li>
@@ -123,9 +129,13 @@ export function ThreeSteps() {
         <p className="text-xs font-medium tracking-[0.08em] uppercase text-[var(--brand-ink)]">
           How it works
         </p>
-        <h2 className="display mt-3 text-[clamp(1.75rem,4vw,2.5rem)] text-[var(--ink-primary)]">
-          Three steps to one evidence brief.
-        </h2>
+        <FluidText
+          as="h2"
+          baseDelay={40}
+          wordStepMs={50}
+          className="display mt-3 text-[clamp(1.75rem,4vw,2.5rem)] text-[var(--ink-primary)]"
+          segments={[{ text: "Three steps to one evidence brief." }]}
+        />
         <ol className="mt-10 space-y-8">
           {STEPS.map((s) => (
             <li key={s.n} className="flex gap-5 border-t border-[var(--border-light)] pt-6">
