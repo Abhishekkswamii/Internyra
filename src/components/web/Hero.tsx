@@ -102,7 +102,7 @@ export function Hero({ onSubmit, isRunning, initialDraft }: HeroProps) {
         <BirdHeroMedia
           media={HERO_BIRD_MEDIA}
           fullBleed
-          focalClass="object-cover object-[50%_30%] lg:object-[74%_40%]"
+          focalClass="object-cover object-[85%_35%] lg:object-[74%_40%]"
           style={{ filter: "contrast(1.04) brightness(0.97)" }}
         />
         {/* Light overlay */}
