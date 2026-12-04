@@ -22,12 +22,12 @@ export const EXPECTED_HERO_VIDEO_PATHS = {
 } as const;
 
 export const HERO_BIRD_MEDIA: HeroMediaConfig = {
-  poster: "/images/brand/internyra-hero-scene.webp",
+  poster: "/media/internyra-bird-hero-poster.webp",
   posterMobile: "/images/brand/internyra-hero-scene-mobile.webp",
-  // Set `videoWebm: EXPECTED_HERO_VIDEO_PATHS.webm` / `videoMp4: EXPECTED_HERO_VIDEO_PATHS.mp4`
-  // once the owner exports and adds those files to public/media/.
-  width: 1920,
-  height: 1080,
+  videoWebm: EXPECTED_HERO_VIDEO_PATHS.webm,
+  videoMp4: EXPECTED_HERO_VIDEO_PATHS.mp4,
+  width: 1200,
+  height: 660,
   alt: "Documentary wildlife photograph of an indigo-sapphire songbird perched on a lichen-dappled branch amid pine foliage and morning valley mist, symbolising a precision optical inspection instrument iris.",
 };
 

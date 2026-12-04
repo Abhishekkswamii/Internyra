@@ -36,20 +36,17 @@ export function BirdHeroMedia({
   useEffect(() => {
     if (!hasVideo || typeof window === "undefined") return;
     const mqReduced = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const mqWide = window.matchMedia("(min-width: 768px)");
     const conn = (navigator as unknown as { connection?: { saveData?: boolean } }).connection;
 
     const evaluate = () => {
       const saveData = Boolean(conn?.saveData);
-      setAllowMotion(!mqReduced.matches && !saveData && mqWide.matches);
+      setAllowMotion(!mqReduced.matches && !saveData);
     };
 
     evaluate();
     mqReduced.addEventListener("change", evaluate);
-    mqWide.addEventListener("change", evaluate);
     return () => {
       mqReduced.removeEventListener("change", evaluate);
-      mqWide.removeEventListener("change", evaluate);
     };
   }, [hasVideo]);
 
@@ -66,6 +63,23 @@ export function BirdHeroMedia({
     io.observe(el);
     return () => io.disconnect();
   }, [allowMotion, failed, videoReady]);
+
+  useEffect(() => {
+    const vid = videoRef.current;
+    if (!vid || !allowMotion || failed) return;
+    let timer: ReturnType<typeof setTimeout>;
+    const handleEnded = () => {
+      timer = setTimeout(() => {
+        vid.currentTime = 0;
+        void vid.play().catch(() => {});
+      }, 4000);
+    };
+    vid.addEventListener("ended", handleEnded);
+    return () => {
+      vid.removeEventListener("ended", handleEnded);
+      clearTimeout(timer);
+    };
+  }, [allowMotion, failed]);
 
   const mountVideo = hasVideo && allowMotion && !failed;
 
@@ -93,9 +107,8 @@ export function BirdHeroMedia({
           ref={videoRef}
           muted
           playsInline
-          loop
           autoPlay
-          preload="metadata"
+          preload="auto"
           poster={media.poster}
           aria-hidden="true"
           onCanPlay={() => setVideoReady(true)}
