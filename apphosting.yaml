@@ -32,11 +32,8 @@ env:
   - variable: GEMINI_MODEL
     value: gemini-3.8-flash
     availability: [RUNTIME]
-  - variable: OPENAI_MODEL
-    value: gpt-6-luna
-    availability: [RUNTIME]
   - variable: AI_PROVIDER_ORDER
-    value: gemini,openai
+    value: gemini
     availability: [RUNTIME]
   - variable: AI_WEB_SEARCH_ENABLED
     value: "true"
@@ -57,7 +54,7 @@ env:
     value: "2000"
     availability: [RUNTIME]
 
-  # Kill switch enabled after Secret Manager, Gemini, OpenAI, and Redis passed live runtime checks.
+  # Kill switch enabled after Secret Manager, Gemini, and Redis passed live runtime checks.
   - variable: AI_INSPECTIONS_ENABLED
     value: "true"
     availability: [RUNTIME]
@@ -65,9 +62,6 @@ env:
   # Secrets in Google Secret Manager (RUNTIME only; never exposed to browser or build).
   - variable: GEMINI_API_KEY
     secret: internyra-gemini-api-key
-    availability: [RUNTIME]
-  - variable: OPENAI_API_KEY
-    secret: internyra-openai-api-key
     availability: [RUNTIME]
   - variable: UPSTASH_REDIS_REST_URL
     secret: internyra-upstash-rest-url
